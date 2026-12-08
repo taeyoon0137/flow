@@ -1,0 +1,43 @@
+# Glossary
+
+The `terms.json` file at the repository root is the machine-readable source for these terms.
+
+## Building Blocks
+
+| Term | Definition |
+| --- | --- |
+| **Feature** | A set of Flows. The Feature itself never runs. |
+| **Flow** | The smallest unit of functionality an application can perform. Each Flow serves one purpose. |
+| **ApplicationFlow** | The Flow responsible for the application as a whole. Its execution remains Live even when it has no Live Actions. When the ApplicationFlow terminates, the application terminates unless a new execution replaces the old one. |
+| **RootFlow** | Another name for the ApplicationFlow. |
+| **Action** | An individual operation within a Flow. |
+| **View Action** | An Action that interacts with the user. Screen, Sheet, and Dialog are View Actions. |
+| **System Action** | An Action that interacts with a system outside the application. Networking, Local, and External are System Actions. |
+| **Flow Invocation** | An Action that runs another Flow through either a Nested Invocation or a Chained Invocation. |
+
+## Structure of a Flow
+
+| Term | Definition |
+| --- | --- |
+| **Contract** | A specification of a Flow's input, the kinds of Outcomes it produces directly, and the format of the value each Outcome carries. If the Flow can make a Chained Invocation, the Contract also names the target. |
+| **Outcome** | A Completion or Failure that a Flow produces. |
+| **Completion** | An Outcome indicating that the Flow achieved its purpose. |
+| **Failure** | An Outcome indicating that the Flow did not achieve its purpose. A Failure carries a code identifying its kind. A Flow Execution that produces a Failure releases all its Actions. |
+| **Cancellation** | A predefined Failure common to all Flows. It indicates that the attempt to carry out the Flow was abandoned. |
+| **Flow Execution** | The unit of execution created each time a Flow is invoked. |
+| **Live** | The state of an Action or Flow Execution in which something can still happen. |
+| **Termination** | The state of a Flow Execution with no Live Actions and no Handler left to run. The ApplicationFlow is an exception. Its execution stays Live even with no Live Actions. A Flow has no "terminate" operation. |
+| **Release** | The removal of an Action. A released Action is no longer Live. |
+| **Flow State** | Information belonging to a single Flow Execution. The Actions in that execution read and write it. |
+
+## Composing Flows
+
+| Term | Definition |
+| --- | --- |
+| **Handler** | A callback the caller registers by kind of Outcome. A Failure Handler covers a specific code or a range of codes. Failure Handlers are checked in registration order, and only the first match runs. |
+| **Nested Invocation** | An invocation in which the invoking Flow receives the target Flow's Outcome. |
+| **Chained Invocation** | An invocation in which a Flow calls the target Flow as its successor. The invoking Flow does not receive the target's Outcome. In the Execution Tree, the two Flow Executions share a parent. If the target produces a Failure, that parent receives it. The Failure does not bubble even if the parent has no matching Handler. If the parent is the ApplicationFlow and leaves the Failure unhandled, the application terminates. |
+| **Execution Tree** | The tree formed by Flow Executions. Its root is the execution of the ApplicationFlow. |
+| **Bubbling** | When a Flow receives a Failure from a Nested Invocation and has no matching Handler, it produces that Failure as its own and passes it to its parent in the Execution Tree. |
+| **Scenario** | The sequence of Actions a user experiences across Flow boundaries in one particular case. A Scenario has no branches and never runs. |
+| **User Flow** | A user experience design artifact that combines the Scenarios for one task and shows where they branch. |
