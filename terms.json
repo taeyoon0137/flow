@@ -1,0 +1,29 @@
+{
+  "terms": [
+    { "id": "feature", "ko": "Feature", "en": "Feature", "avoid": { "ko": ["피처", "피쳐"], "en": [] } },
+    { "id": "flow", "ko": "Flow", "en": "Flow", "avoid": { "ko": ["플로우", "플로"], "en": [] } },
+    { "id": "application-flow", "ko": "ApplicationFlow", "en": "ApplicationFlow", "avoid": { "ko": [], "en": [] } },
+    { "id": "root-flow", "ko": "RootFlow", "en": "RootFlow", "avoid": { "ko": [], "en": [] } },
+    { "id": "action", "ko": "Action", "en": "Action", "avoid": { "ko": ["액션"], "en": [] } },
+    { "id": "view-action", "ko": "View Action", "en": "View Action", "avoid": { "ko": [], "en": [] } },
+    { "id": "system-action", "ko": "System Action", "en": "System Action", "avoid": { "ko": [], "en": [] } },
+    { "id": "flow-invocation", "ko": "Flow 호출", "en": "Flow Invocation", "avoid": { "ko": [], "en": [] } },
+    { "id": "contract", "ko": "계약", "en": "Contract", "avoid": { "ko": [], "en": [] } },
+    { "id": "outcome", "ko": "결과", "en": "Outcome", "avoid": { "ko": [], "en": [] } },
+    { "id": "completion", "ko": "완료", "en": "Completion", "avoid": { "ko": [], "en": [] } },
+    { "id": "failure", "ko": "실패", "en": "Failure", "avoid": { "ko": [], "en": [] } },
+    { "id": "cancellation", "ko": "취소", "en": "Cancellation", "avoid": { "ko": [], "en": [] } },
+    { "id": "flow-execution", "ko": "Flow 실행", "en": "Flow Execution", "avoid": { "ko": [], "en": [] } },
+    { "id": "live", "ko": "활성", "en": "Live", "avoid": { "ko": [], "en": [] } },
+    { "id": "termination", "ko": "종료", "en": "Termination", "avoid": { "ko": [], "en": [] } },
+    { "id": "release", "ko": "해제", "en": "Release", "avoid": { "ko": [], "en": [] } },
+    { "id": "flow-state", "ko": "Flow 상태", "en": "Flow State", "avoid": { "ko": [], "en": [] } },
+    { "id": "handler", "ko": "처리기", "en": "Handler", "avoid": { "ko": [], "en": [] } },
+    { "id": "nested-invocation", "ko": "하위 호출", "en": "Nested Invocation", "avoid": { "ko": [], "en": [] } },
+    { "id": "chained-invocation", "ko": "후속 호출", "en": "Chained Invocation", "avoid": { "ko": [], "en": [] } },
+    { "id": "execution-tree", "ko": "실행 트리", "en": "Execution Tree", "avoid": { "ko": [], "en": [] } },
+    { "id": "bubbling", "ko": "버블링", "en": "Bubbling", "avoid": { "ko": [], "en": [] } },
+    { "id": "scenario", "ko": "Scenario", "en": "Scenario", "avoid": { "ko": ["시나리오"], "en": [] } },
+    { "id": "user-flow", "ko": "User Flow", "en": "User Flow", "avoid": { "ko": [], "en": [] } }
+  ]
+}
