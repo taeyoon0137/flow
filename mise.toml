@@ -1,0 +1,4 @@
+[tools]
+node = "24.15.0"
+"npm:@commitlint/cli" = "21.3.0"
+"npm:husky" = "9.1.7"

@@ -1,0 +1,29 @@
+name: Commitlint
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+  push:
+    branches: [develop]
+
+permissions:
+  contents: read
+
+jobs:
+  commitlint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: jdx/mise-action@v5
+        with:
+          version: "2026.12.4"
+      # The pull request title and body become the squash commit message.
+      - name: Lint pull request title and body
+        if: github.event_name == 'pull_request'
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+          BODY: ${{ github.event.pull_request.body }}
+        run: printf '%s\n\n%s\n' "$TITLE" "$BODY" | mise exec -- commitlint --verbose
+      - name: Lint pushed commit
+        if: github.event_name == 'push'
+        run: git log -1 --format=%B | mise exec -- commitlint --verbose

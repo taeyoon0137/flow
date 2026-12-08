@@ -28,3 +28,6 @@ __pycache__/
 
 # Local agent settings
 .claude/settings.local.json
+
+# Node
+node_modules/
