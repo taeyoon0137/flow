@@ -1,0 +1,77 @@
+name: Release
+
+# Fast-forwards main to the current develop commit, then tags it vX.Y.Z and
+# publishes a GitHub Release. No release commit is created, so main is always
+# a point on develop's history.
+
+on:
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: "major: incompatible change to definitions or rules / minor: new concepts or rules / patch: wording, typos, translation"
+        type: choice
+        options: [patch, minor, major]
+        default: minor
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: develop
+          fetch-depth: 0
+
+      - name: Consistency check
+        run: python3 scripts/check.py
+
+      - name: Verify main can fast-forward to develop
+        run: |
+          if git ls-remote --exit-code --heads origin main >/dev/null; then
+            git fetch origin main
+            if ! git merge-base --is-ancestor origin/main HEAD; then
+              echo "::error::main has commits that are not on develop; cannot fast-forward."
+              exit 1
+            fi
+            if [ "$(git rev-parse origin/main)" = "$(git rev-parse HEAD)" ]; then
+              echo "::error::develop has nothing new to release."
+              exit 1
+            fi
+          fi
+
+      - name: Compute next version
+        id: version
+        env:
+          BUMP: ${{ inputs.bump }}
+        run: |
+          last=$(git tag --list 'v[0-9]*.[0-9]*.[0-9]*' --sort=-v:refname | head -n 1)
+          last=${last:-v0.0.0}
+          IFS=. read -r major minor patch <<<"${last#v}"
+          case "$BUMP" in
+            major) major=$((major + 1)); minor=0; patch=0 ;;
+            minor) minor=$((minor + 1)); patch=0 ;;
+            patch) patch=$((patch + 1)) ;;
+          esac
+          echo "previous=$last" >>"$GITHUB_OUTPUT"
+          echo "tag=v$major.$minor.$patch" >>"$GITHUB_OUTPUT"
+
+      - name: Fast-forward main and tag
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          git push origin HEAD:refs/heads/main
+          git tag "$TAG"
+          git push origin "refs/tags/$TAG"
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.version.outputs.tag }}
+        run: gh release create "$TAG" --verify-tag --title "$TAG" --generate-notes

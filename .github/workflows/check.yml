@@ -1,0 +1,22 @@
+name: Check
+
+on:
+  pull_request:
+  push:
+    branches: [develop]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Reject pull requests into main
+        if: github.event_name == 'pull_request' && github.base_ref == 'main'
+        run: |
+          echo "::error::main is updated only by the Release workflow. Open the pull request against develop."
+          exit 1
+      - uses: actions/checkout@v4
+      - name: Consistency check
+        run: python3 scripts/check.py
