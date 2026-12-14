@@ -26,7 +26,7 @@ In the [biometric authentication example](06-example.md#61-biometric-authenticat
 
 **[FLOW-6]** An Outcome is either a Completion or a Failure. A Completion means that the Flow achieved its purpose and carries the value specified in the Contract. A Failure means that the Flow did not achieve its purpose.
 
-**[FLOW-7]** A Failure carries a code that identifies the kind of Failure. The Contract declares the codes for Failures the Flow produces directly and the format of the value each code carries. It does not declare Failures propagated by Bubbling ([COMP-14]). Each Failure code has the same meaning and format throughout the application.
+**[FLOW-7]** A Failure carries a code that identifies the kind of Failure. The Contract declares the codes for Failures the Flow produces directly and the format of the value each code carries. The Contract omits Cancellation ([FLOW-8]), which is predefined for all Flows. It does not declare Failures propagated by Bubbling ([COMP-14]). Each Failure code has the same meaning and format throughout the application.
 
 When designing a caller, account for Failures that can reach it through Bubbling even if the invoked Flow's Contract does not list them. In the biometric example, the authentication Flow produces `Unavailable` directly if the device supports no authentication method. That is the only Failure code its Contract lists. If fingerprint authentication is locked, an invoked Flow produces `LockedOut`, and that Failure reaches the payment Flow.
 
