@@ -10,13 +10,17 @@ When a payment requires biometric authentication, the payment Flow invokes the b
 
 Approving a payment by fingerprint involves two Nested Invocations. The payment Flow needs the authentication Outcome before it can proceed with payment. The biometric authentication Flow, in turn, needs the fingerprint scan Outcome before it can report the authentication Outcome.
 
-**[COMP-5]** In a Chained Invocation, a Flow invokes its successor as it produces a Completion. Its own caller receives that Completion independently of the Chained Invocation. The Flow that makes the Chained Invocation does not receive the target Flow's Outcome.
+**[COMP-5]** In a Chained Invocation, a Flow invokes its successor as it produces a Completion. Invoking a successor does not change who receives that Completion. If the Flow was itself the target of a Nested Invocation, its caller receives the Completion. If it was the target of a Chained Invocation, the Completion goes to the Completion Handler passed on to the Flow, if any ([COMP-6]). The Flow that makes the Chained Invocation does not receive the target Flow's Outcome.
 
 Uploading a post from the home screen and then opening it uses both forms of invocation. The home Flow makes a Nested Invocation of the upload Flow. Once the upload succeeds, the upload Flow delivers its Completion to the home Flow and invokes the Flow that opens the post as its successor. Even if the post fails to open, the upload has already succeeded.
 
 ## 5.2 Execution Tree
 
-**[COMP-11]** Flow Executions form an Execution Tree rooted in the execution of the ApplicationFlow. In a Nested Invocation, the target Flow Execution becomes a child of the invoking Flow Execution. In a Chained Invocation, the two executions share a parent. The parent stays the same however many Chained Invocations follow one another. The ApplicationFlow is the exception. When it makes a Chained Invocation, the new execution becomes the root and has no parent ([COMP-10]).
+**[COMP-11]** Flow Executions form an Execution Tree rooted in the execution of the ApplicationFlow. In a Nested Invocation, the target Flow Execution becomes a child of the invoking Flow Execution. In a Chained Invocation, the two executions share a parent. The parent stays the same however many Chained Invocations follow one another.
+
+**[COMP-20]** The ApplicationFlow cannot make a Chained Invocation.
+
+In a Chained Invocation, the invoking execution and its successor share a parent. As the root of the Execution Tree, the ApplicationFlow execution has no parent. To start the application over, use a Restart ([COMP-10]).
 
 In the diagram, solid lines join parents to children. The dotted line shows that `ApplicationInitFlow` invoked `ApplicationMainFlow` as its successor. Both executions have the ApplicationFlow as their parent.
 
@@ -36,7 +40,7 @@ Payment and notification synchronization can run at the same time in this exampl
 
 ## 5.3 Outcome Handlers
 
-**[COMP-2]** When invoking a Flow, the caller registers Handlers by kind of Outcome. A Completion Handler can run several times for a single invocation. Even if the Flow Execution receiving the Outcome has no Live Actions left, the matching Handler runs. The Flow Execution is checked for Termination only after the Handler finishes.
+**[COMP-2]** When invoking a Flow, the caller registers Handlers by kind of Outcome. A Completion Handler can run several times for a single invocation. Even if the Flow Execution receiving the Outcome has no Live Actions left, the matching Handler runs. The Flow Execution is checked for Termination only after it finishes processing the Outcome. If a Failure bubbles because no Handler matches it, the check takes place after Bubbling finishes ([COMP-14]).
 
 If the user returns to a screen in a Flow that has already produced a Completion and proceeds again, the same invocation can yield a second Outcome ([FLOW-12]). A synchronous call that returns a single value or an asynchronous call that settles only once cannot deliver that second Outcome.
 
@@ -68,6 +72,10 @@ In the post example, the upload Contract names the Flow that opens the post as a
 
 For example, if the upload Flow passes on no Completion Handler, the Flow that displays the post can produce a Completion with no recipient. The upload Completion the home Flow already received still stands.
 
+**[COMP-21]** If a Flow received no Completion Handler, its own Completion has no recipient even when it makes another Chained Invocation. A Completion with no recipient is never delivered and has no effect on the parent in the Execution Tree.
+
+Suppose the home Flow makes a Nested Invocation of the product details Flow. The product details Flow produces a Completion, releases all its Actions, and invokes the payment Flow as its successor without passing on a Completion Handler. When the payment Flow also produces a Completion and releases all its Actions, the user returns to the home screen. The home Flow does not receive the payment Flow's Completion, and nothing in the home Flow changes because of it.
+
 ## 5.5 Handling Failures and Bubbling
 
 A Flow Execution that produces a Failure releases all its Actions ([FLOW-13]). What happens at the receiving end depends on the form of invocation and the registered Handlers.
@@ -75,6 +83,8 @@ A Flow Execution that produces a Failure releases all its Actions ([FLOW-13]). W
 **[COMP-13]** A Flow that receives a Failure handles it if it has a matching Handler. Once it handles the Failure, it continues without failing itself.
 
 **[COMP-14]** If the target of a Nested Invocation produces a Failure and the receiving Flow has no matching Handler, the receiving Flow produces that Failure as its own. It preserves the code and value. This is called Bubbling.
+
+During Bubbling, the receiving Flow Execution produces the Failure as its own before the check for Termination ([COMP-2]). Even if the Nested Invocation was its last Live Action, the execution has already produced an Outcome by then. The rule for Termination without an Outcome ([FLOW-14]) therefore does not apply, and the original Failure does not turn into a Cancellation.
 
 For example, a fingerprint lockout causes `FingerprintScanFlow` to produce `LockedOut`. Its caller, `BiometricAuthenticateFlow`, has no matching Handler. At each step up the tree in the diagram, the execution that produced the Failure releases all its Actions and terminates ([FLOW-13]). When the `LockedOut` Handler in `PaymentFlow` runs, Bubbling stops and password authentication begins.
 
@@ -89,9 +99,13 @@ If the payment confirmation screen is still in place, the payment Flow can start
 
 The same rules apply to Cancellation. If the user goes back to leave a nested Flow and should stay on the invoking Flow's screen, the invoking Flow needs a Cancellation Handler. An implementation can have Flows with a Live View Action handle Cancellation by default, so there is no need to write the same Handler each time. This choice is up to the implementer.
 
-**[COMP-7]** When a Flow invoked by Chained Invocation produces a Failure, its parent in the Execution Tree ([COMP-11]) receives it. If that parent has no matching Handler, the Failure does not bubble. It ends with the Termination of the target Flow Execution. If the ApplicationFlow receives this Failure and leaves it unhandled, however, the application terminates under [COMP-15].
+**[COMP-7]** When a Flow invoked by Chained Invocation produces a Failure, its parent in the Execution Tree ([COMP-11]) receives it. The parent looks for a matching Failure Handler among the Handlers it registered for the Nested Invocation that led to this Chained Invocation. It does not check Handlers registered for other Nested Invocations. If that parent has no matching Handler, the Failure does not bubble. It ends with the Termination of the target Flow Execution. If the ApplicationFlow receives this Failure and leaves it unhandled, however, the application terminates under [COMP-15].
 
 In the post example, the home Flow makes a Nested Invocation of the upload Flow, which then invokes the Flow that opens the post as its successor. The upload Flow and its successor are both children of the home Flow, so the home Flow receives a Failure if the post fails to open. The home Flow has already acted on the upload Completion and can proceed independently of the Outcome of opening the post. Even without a matching Handler, it therefore does not produce that Failure as its own. If the receiving parent is the ApplicationFlow, [COMP-15] applies.
+
+Even when the Failure does not bubble, the usual rules for Termination still apply to the parent. Suppose the successor terminates, leaving the parent with no Live Actions. If the parent has never produced an Outcome, it is considered to have produced a Cancellation ([FLOW-14]). This Cancellation is delivered along the same path and follows the same rules as any other Failure the parent produces. If the parent is the ApplicationFlow, this case does not arise, because its execution stays Live even with no Live Actions ([FLOW-10]).
+
+If a Nested Invocation can lead to a Chained Invocation, consider how the caller should respond if the successor fails. The designer decides whether to register a Handler for that Failure and which screen to show the user afterward, based on the needs of the service.
 
 **[COMP-15]** If the ApplicationFlow receives a Failure and leaves it unhandled, the application terminates. This rule applies to Failures from both Nested Invocation and Chained Invocation ([COMP-7]).
 
@@ -124,9 +138,11 @@ Suppose the payment Flow makes a Nested Invocation of the address Flow and then 
 
 If the address Flow has yet to produce an Outcome, its Termination counts as a Cancellation ([FLOW-14]). The payment Flow has already failed and runs no Handler for it ([FLOW-13]). Designs generally avoid having a parent fail while its child is still in progress.
 
-A restart replaces the entire tree while the application is running.
+A Restart replaces the entire tree while the application is running.
 
-**[COMP-10]** When the ApplicationFlow makes a Chained Invocation, the target can only be the ApplicationFlow itself. This invocation restarts the application. The new execution of the ApplicationFlow replaces its predecessor as the root of the Execution Tree. All Actions in the previous tree are released, and every Flow Execution in that tree terminates. The new execution is outside the previous tree and is unaffected by this Release.
+**[COMP-10]** In a Restart, the runtime environment discards the current Execution Tree and invokes the ApplicationFlow anew. Any Flow Execution can request a Restart at any time. A Restart is not a Flow Invocation. All Actions in the previous tree are released, and every Flow Execution in that tree terminates. During this process, no Outcomes are delivered and no Handlers run within the previous tree. The new execution of the ApplicationFlow becomes the root of a new Execution Tree and is unaffected by the Release of the previous tree.
+
+For example, when the user signs out from the settings screen, the settings Flow can request a Restart. The runtime environment releases all Actions in the previous tree, including the settings screen, and invokes the ApplicationFlow anew. Any execution in the previous tree that never produced an Outcome is considered to have produced a Cancellation ([FLOW-14]). Because no Outcomes are delivered within that tree during a Restart, the previous execution of the ApplicationFlow never receives that Cancellation. As a result, [COMP-15] does not apply.
 
 ## 5.7 Entry from Outside
 

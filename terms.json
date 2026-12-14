@@ -22,6 +22,7 @@
     { "id": "nested-invocation", "ko": "하위 호출", "en": "Nested Invocation", "avoid": { "ko": [], "en": [] } },
     { "id": "chained-invocation", "ko": "후속 호출", "en": "Chained Invocation", "avoid": { "ko": [], "en": [] } },
     { "id": "execution-tree", "ko": "실행 트리", "en": "Execution Tree", "avoid": { "ko": [], "en": [] } },
+    { "id": "restart", "ko": "재실행", "en": "Restart", "avoid": { "ko": [], "en": [] } },
     { "id": "bubbling", "ko": "버블링", "en": "Bubbling", "avoid": { "ko": [], "en": [] } },
     { "id": "scenario", "ko": "Scenario", "en": "Scenario", "avoid": { "ko": ["시나리오"], "en": [] } },
     { "id": "user-flow", "ko": "User Flow", "en": "User Flow", "avoid": { "ko": [], "en": [] } }

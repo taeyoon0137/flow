@@ -8,7 +8,7 @@ The `terms.json` file at the repository root is the machine-readable source for 
 | --- | --- |
 | **Feature** | A set of Flows. The Feature itself never runs. |
 | **Flow** | The smallest unit of functionality an application can perform. Each Flow serves one purpose. |
-| **ApplicationFlow** | The Flow responsible for the application as a whole. Its execution remains Live even when it has no Live Actions. When the ApplicationFlow terminates, the application terminates unless a new execution replaces the old one. |
+| **ApplicationFlow** | The Flow responsible for the application as a whole. Its execution remains Live even when it has no Live Actions. Except during a Restart, the application terminates when the ApplicationFlow terminates. |
 | **RootFlow** | Another name for the ApplicationFlow. |
 | **Action** | An individual operation within a Flow. |
 | **View Action** | An Action that interacts with the user. Screen, Sheet, and Dialog are View Actions. |
@@ -26,7 +26,7 @@ The `terms.json` file at the repository root is the machine-readable source for 
 | **Cancellation** | A predefined Failure common to all Flows. It indicates that the attempt to carry out the Flow was abandoned. |
 | **Flow Execution** | The unit of execution created each time a Flow is invoked. |
 | **Live** | The state of an Action or Flow Execution in which something can still happen. |
-| **Termination** | The state of a Flow Execution with no Live Actions and no Handler left to run. The ApplicationFlow is an exception. Its execution stays Live even with no Live Actions. A Flow has no "terminate" operation. |
+| **Termination** | The state of a Flow Execution with no Live Actions and no received Outcome left to process. The ApplicationFlow is an exception. Its execution stays Live even with no Live Actions. A Flow has no "terminate" operation. |
 | **Release** | The removal of an Action. A released Action is no longer Live. |
 | **Flow State** | Information belonging to a single Flow Execution. The Actions in that execution read and write it. |
 
@@ -38,6 +38,7 @@ The `terms.json` file at the repository root is the machine-readable source for 
 | **Nested Invocation** | An invocation in which the invoking Flow receives the target Flow's Outcome. |
 | **Chained Invocation** | An invocation in which a Flow calls the target Flow as its successor. The invoking Flow does not receive the target's Outcome. In the Execution Tree, the two Flow Executions share a parent. If the target produces a Failure, that parent receives it. The Failure does not bubble even if the parent has no matching Handler. If the parent is the ApplicationFlow and leaves the Failure unhandled, the application terminates. |
 | **Execution Tree** | The tree formed by Flow Executions. Its root is the execution of the ApplicationFlow. |
+| **Restart** | An operation in which the runtime environment discards the current Execution Tree and invokes the ApplicationFlow anew. Any Flow Execution can request a Restart. A Restart is not a Flow Invocation. No Outcomes are delivered within the discarded tree. |
 | **Bubbling** | When a Flow receives a Failure from a Nested Invocation and has no matching Handler, it produces that Failure as its own and passes it to its parent in the Execution Tree. |
 | **Scenario** | The sequence of Actions a user experiences across Flow boundaries in one particular case. A Scenario has no branches and never runs. |
 | **User Flow** | A user experience design artifact that combines the Scenarios for one task and shows where they branch. |
