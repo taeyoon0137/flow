@@ -30,5 +30,5 @@ Published documents live on the `main` branch and are versioned with `vX.Y.Z` ta
 The writing process and conventions are described in [AGENTS.md](AGENTS.md) (Korean). Run the consistency check before and after a change.
 
 ```bash
-python3 scripts/check.py
+pnpm check
 ```

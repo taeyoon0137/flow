@@ -1,12 +1,6 @@
-type CommitMessage = {
-  header?: string | null;
-  body?: string | null;
-  footer?: string | null;
-};
-
 const nonLatin = /(?!\p{Script=Latin})\p{Letter}/u;
 
-export default {
+const config = {
   extends: ["@commitlint/config-conventional"],
   ignores: [(message: string) => message.trim() === "initial commit"],
   plugins: [
@@ -26,3 +20,11 @@ export default {
     "footer-max-line-length": [0],
   },
 };
+
+type CommitMessage = {
+  header?: string | null;
+  body?: string | null;
+  footer?: string | null;
+};
+
+export default config;

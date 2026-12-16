@@ -30,5 +30,5 @@
 작성 절차와 규약은 [AGENTS.md](AGENTS.md)에 있다. 변경 전후로 정합성 검사를 실행한다.
 
 ```bash
-python3 scripts/check.py
+pnpm check
 ```
