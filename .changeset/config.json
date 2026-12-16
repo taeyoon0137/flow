@@ -1,6 +1,6 @@
 {
   "$schema": "https://unpkg.com/@changesets/config@4.1.0/schema.json",
-  "fixed": [],
+  "fixed": [["@taeyoon0137/flow-core", "@taeyoon0137/flow-react-navigation"]],
   "access": "public",
   "baseBranch": "develop",
   "format": false

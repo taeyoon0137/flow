@@ -17,7 +17,7 @@ The readers of this package are the people who write router bindings.
 
 | Router binding | Router |
 | --- | --- |
-| `@taeyoon0137/flow-react-navigation` | react-navigation for React Native |
+| [`@taeyoon0137/flow-react-navigation`](../react-navigation) | react-navigation for React Native |
 
 To bind another router, follow [Writing a router binding](#writing-a-router-binding).
 
@@ -100,7 +100,7 @@ upload = this.action(async (signal, draft: Draft) => {
 
 The execution stays Live until the returned promise settles, even if the screen disappears. This also applies to promises created in a different JavaScript realm. A thrown error or rejected promise produces a Crash. The runtime cannot track detached work. Releasing Actions explicitly aborts the signal for pending work. The network client must honor that signal to stop a request. The execution's own `this.signal` aborts when the execution terminates.
 
-The screen can use `await upload(draft)` to read an asynchronous callback's result. Events ignored after termination and errors the runtime handles as Crashes yield `undefined`. A return value does not deliver a Completion to the caller.
+The screen can use `await upload(draft)` to read an asynchronous callback's result. Events ignored after termination and errors the runtime handles as Crashes yield `undefined`. A return value does not deliver a Completion to the caller. The journal example returns `"retry"` to the editor when a write fails and calls `complete` only after saving.
 
 ### Completion and child cleanup
 
@@ -123,7 +123,7 @@ Each kind of Failure is a class that extends `Failure` ([FLOW-7]). The type argu
 
 ### Feature
 
-A Feature extends `Feature` and exposes every Flow as a static member. A Feature cannot be instantiated and never runs ([FEAT-1]). The runtime never reads it ([FEAT-4]).
+A Feature extends `Feature` and exposes every Flow as a static member. A Feature cannot be instantiated and never runs ([FEAT-1]). The runtime never reads it ([FEAT-4]). A router binding can represent the set in a form its router accepts. In the [React Navigation binding](../react-navigation/README.en.md#what-the-app-declares), `Feature.from(flows)` collects the public Flows and their screens from the barrel into a group object.
 
 Callers choose the Flow that matches their purpose. Use `@remarks` on the Flow class to explain when to invoke it directly and `@see` to link related Flows. Reserve `@deprecated` for APIs callers should stop using.
 
