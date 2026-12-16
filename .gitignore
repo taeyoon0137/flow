@@ -34,3 +34,8 @@ node_modules/
 
 # Build output
 dist/
+
+# Expo generates native projects for the sample
+examples/journal/.expo/
+examples/journal/ios/
+examples/journal/android/

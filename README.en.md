@@ -17,6 +17,8 @@ This specification explains when a Flow can continue after it produces a Complet
 7. [Related Concepts](docs/en/07-related-concepts.md)
 8. [Glossary](docs/en/glossary.md)
 
+For React Native, start with [What the app declares](packages/react-navigation/README.en.md#what-the-app-declares). The [Yeobaek sample app](examples/journal/README.en.md) shows how [Core](packages/core/README.en.md) and [React Navigation](packages/react-navigation/README.en.md) work together when writing, saving and reading a journal entry.
+
 ## Versions
 
 Published documents live on the `main` branch and are versioned with `vX.Y.Z` tags. The `develop` branch holds work in progress.

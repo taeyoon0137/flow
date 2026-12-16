@@ -1,0 +1,17 @@
+{
+  "expo": {
+    "name": "여백",
+    "slug": "FlowJournal",
+    "version": "1.0.0",
+    "scheme": "flowjournal",
+    "icon": "./assets/icon.png",
+    "plugins": [["expo-splash-screen", { "backgroundColor": "#FFFFFF" }]],
+    "ios": {
+      "bundleIdentifier": "com.taeyoon.flow.journal",
+      "supportsTablet": true
+    },
+    "android": {
+      "package": "com.taeyoon.flow.journal"
+    }
+  }
+}

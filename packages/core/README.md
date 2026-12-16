@@ -100,7 +100,7 @@ upload = this.action(async (signal, draft: Draft) => {
 
 콜백이 반환한 Promise가 끝날 때까지 화면이 사라져도 실행을 유지한다. 다른 JavaScript 실행 환경에서 만든 Promise도 같은 규칙을 따른다. 콜백이 던진 오류와 거부된 Promise는 장애로 처리한다. 반환하지 않은 별도 작업은 추적할 수 없다. 명시적으로 Action을 해제하면 기다리던 작업의 신호가 중단된다. 실제 통신을 중단하려면 통신 함수가 이 신호를 사용해야 한다. `this.signal`은 실행 전체가 종료될 때 중단된다.
 
-화면은 `await upload(draft)`로 비동기 콜백의 반환값을 받을 수 있다. 종료 후 무시된 호출과 런타임이 장애로 처리한 오류에서는 `undefined`를 받는다. 이 반환값은 호출자에게 완료를 전달하지 않는다. 기록 작성 예시는 저장 실패 시 편집기에 `"retry"`를 돌려주고 저장이 성공해야 `complete`를 호출한다.
+화면은 `await upload(draft)`로 비동기 콜백의 반환값을 받을 수 있다. 종료 후 무시된 호출과 런타임이 장애로 처리한 오류에서는 `undefined`를 받는다. 이 반환값은 호출자에게 완료를 전달하지 않는다. [기록 작성 예시](../../examples/journal/src/features/JournalFeature/flows/ComposeFlow/ComposeFlow.ts)는 저장 실패 시 편집기에 `"retry"`를 돌려주고 저장이 성공해야 `complete`를 호출한다.
 
 ### 완료와 자식 호출 정리
 

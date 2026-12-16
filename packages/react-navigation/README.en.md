@@ -57,7 +57,7 @@ This package requires `@react-navigation/native` 7.x (at least 7.5.3) and `react
 
 ## Getting started
 
-Start with a blank React Native app. You'll build a home screen where the user can open a sheet to write a note. Saving opens the note on its own screen. Swiping down to dismiss the sheet leaves the user on the home screen. Each step includes the full code and explains how it fits into the app. The file paths follow the [recommended folder structure](#recommended-folder-structure). The examples use `@/` for `src/`. Configure this alias in TypeScript and the bundler. The Expo sample uses tsconfig.json.
+Start with a blank React Native app. You'll build a home screen where the user can open a sheet to write a note. Saving opens the note on its own screen. Swiping down to dismiss the sheet leaves the user on the home screen. Each step includes the full code and explains how it fits into the app. The file paths follow the [recommended folder structure](#recommended-folder-structure). The examples use `@/` for `src/`. Configure this alias in TypeScript and the bundler. The Expo sample uses [tsconfig.json](../../examples/journal/tsconfig.json).
 
 ```text
 src/
@@ -576,7 +576,7 @@ const App = () => {
 export default App;
 ```
 
-Use the name registered by your native target in place of `Notes`. For Expo, see the sample entry.
+Use the name registered by your native target in place of `Notes`. For Expo, see the [sample entry](../../examples/journal/src/index.ts).
 
 ```ts
 // src/apps/App/index.ts
@@ -864,7 +864,7 @@ usePreventRemove(dirty, ({ data }) => {
 });
 ```
 
-The package skips the prompt when removing screens on Release with Completion, Failure, release of an Invocation, or Restart. The app never needs to inspect action types. The sample editor decides whether to save or discard a draft.
+The package skips the prompt when removing screens on Release with Completion, Failure, release of an Invocation, or Restart. The app never needs to inspect action types. The [sample editor](../../examples/journal/src/features/JournalFeature/components/Editor/hooks/useJournalDraft/useJournalDraft.ts) decides whether to save or discard a draft.
 
 If another guard blocks a forced removal, the binding remounts the navigation container with the retained routes and queues navigation until ready. The binding disconnects the old container before invoking handlers. Until the replacement mounts, `isReady()` returns `false` and both `getRootState()` and `getCurrentRoute()` return `undefined`. Remounting can reset component-local state. Persist important changes outside the screen.
 
@@ -944,7 +944,7 @@ export default App;
 ```
 
 - In this static example, set `NoticeScreen.linking = "notice"` only on ordinary screens such as `Notice`. In a dynamic setup, register only ordinary screens in `linking.config.screens`. Generating paths with `enabled: "auto"` may expose internal screens. If no routes need links, omit `linking` and pass only `onLink`.
-- The container reads the launch URL once. Subsequent URLs go through the same handler. A Flow started by a launch URL can request navigation before the container is ready. Its request waits for readiness. When startup is asynchronous, the ApplicationFlow decides when to invoke the target. The sample app retains the last requested ID until the library signals readiness with a Completion. If a new URL reaches the app or router while the initial lookup is pending, the late startup URL is ignored.
+- The container reads the launch URL once. Subsequent URLs go through the same handler. A Flow started by a launch URL can request navigation before the container is ready. Its request waits for readiness. When startup is asynchronous, the ApplicationFlow decides when to invoke the target. The [sample app](../../examples/journal/src/features/ApplicationFeature/flows/ApplicationFlow/ApplicationFlow.ts) retains the last requested ID until the library signals readiness with a Completion. If a new URL reaches the app or router while the initial lookup is pending, the late startup URL is ignored.
 - Supply `linking.getInitialURL` and `linking.subscribe` to use a custom source. The default is React Native's [Linking](https://reactnative.dev/docs/linking). URLs excluded by `linking.filter` reach neither handler. Avoid subscribing to the same URLs again in the ApplicationFlow.
 - Omit `onLink` to pass `linking` through unchanged. Setting `linking.enabled` to `false` disables both paths. This example handles incoming native URLs. Internal `navigate` calls, `Link` components, and restored navigation state bypass the URL handler. Invoke the Flow to reach its internal screens.
 - Handle Cancellation in the ApplicationFlow when the user backs out of the post ([COMP-15]). Register additional Failure Handlers as needed. See [native deep linking setup](https://reactnavigation.org/docs/deep-linking/) to configure the app.
@@ -1064,7 +1064,7 @@ Keep these rules in mind during the migration.
 
 ## Recommended folder structure
 
-The sample app keeps each Feature's Flows, screen registration and private components together. The following layout omits intermediate barrels and some files inside directories.
+The [sample app](../../examples/journal/README.en.md) keeps each Feature's Flows, screen registration and private components together. The following layout omits intermediate barrels and some files inside directories.
 
 ```text
 src/

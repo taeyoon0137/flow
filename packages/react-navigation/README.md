@@ -55,7 +55,7 @@ react-navigation 자체와 쓸 내비게이터(이 문서의 예시는 `@react-n
 
 ## 시작하기
 
-빈 React Native 앱에서 출발한다. 홈 화면에서 메모를 쓰고, 저장하면 메모 화면을 보여 주고, 시트를 내리면 홈에 머무는 앱을 만든다. 단계마다 완성된 코드를 보이고, 그 단계가 왜 필요한지 설명한다. 파일 위치는 [권장 폴더 구성](#권장-폴더-구성)을 따른다. 예제에서 `@/`는 `src/`를 가리킨다. TypeScript와 번들러에서 이 별칭을 설정한다. Expo 샘플은 tsconfig.json에 설정을 둔다.
+빈 React Native 앱에서 출발한다. 홈 화면에서 메모를 쓰고, 저장하면 메모 화면을 보여 주고, 시트를 내리면 홈에 머무는 앱을 만든다. 단계마다 완성된 코드를 보이고, 그 단계가 왜 필요한지 설명한다. 파일 위치는 [권장 폴더 구성](#권장-폴더-구성)을 따른다. 예제에서 `@/`는 `src/`를 가리킨다. TypeScript와 번들러에서 이 별칭을 설정한다. Expo 샘플은 [tsconfig.json](../../examples/journal/tsconfig.json)에 설정을 둔다.
 
 ```text
 src/
@@ -574,7 +574,7 @@ const App = () => {
 export default App;
 ```
 
-아래 `Notes`는 네이티브 앱에서 등록한 이름에 맞춘다. Expo에서는 샘플 진입점처럼 등록한다.
+아래 `Notes`는 네이티브 앱에서 등록한 이름에 맞춘다. Expo에서는 [샘플 진입점](../../examples/journal/src/index.ts)처럼 등록한다.
 
 ```ts
 // src/apps/App/index.ts
@@ -860,7 +860,7 @@ usePreventRemove(dirty, ({ data }) => {
 });
 ```
 
-완료와 함께 요청한 해제, 실패, 호출 해제, 재실행으로 패키지가 직접 제거하는 화면은 확인을 기다리지 않는다. 앱에서 `RESET` 여부를 직접 검사할 필요가 없다. 샘플 편집기는 초안을 저장할지 버릴지 결정한다.
+완료와 함께 요청한 해제, 실패, 호출 해제, 재실행으로 패키지가 직접 제거하는 화면은 확인을 기다리지 않는다. 앱에서 `RESET` 여부를 직접 검사할 필요가 없다. [샘플 편집기](../../examples/journal/src/features/JournalFeature/components/Editor/hooks/useJournalDraft/useJournalDraft.ts)는 초안을 저장할지 버릴지 결정한다.
 
 다른 이탈 방지 코드가 강제 해제를 막으면 남길 route로 컨테이너를 다시 마운트하고 준비될 때까지 다음 이동을 보류한다. 기존 컨테이너는 처리기 호출 전에 연결을 끊는다. 다시 마운트되기 전까지 `isReady()`는 `false`이고 `getRootState()`와 `getCurrentRoute()`는 `undefined`를 반환한다. 다른 화면의 컴포넌트 지역 상태도 초기화될 수 있으므로 보존할 내용은 별도로 저장한다.
 
@@ -940,7 +940,7 @@ export default App;
 ```
 
 - 예제의 정적 구성에서는 `Notice` 같은 일반 화면에만 `NoticeScreen.linking = "notice"`를 지정한다. 동적 구성은 `linking.config.screens`에 일반 화면만 등록한다. 모든 화면에 경로를 만드는 `enabled: "auto"`는 내부 화면도 노출할 수 있다. 라우터가 처리할 화면이 없으면 `linking`을 생략하고 `onLink`만 넘긴다.
-- 앱을 연 주소는 컨테이너당 한 번 읽는다. 실행 중에 받은 주소도 같은 처리기를 거친다. 시작 주소를 읽는 동안 새 주소를 앱이나 라우터가 받으면 뒤늦게 도착한 시작 주소는 무시한다. 처음 받은 주소로 Flow를 시작해도 컨테이너 준비 전 화면 이동은 준비될 때까지 미뤄진다. 비동기 초기화가 있다면 호출 시점은 ApplicationFlow가 결정한다. 샘플 앱은 초기화 도중 받은 마지막 ID를 보관하고, 목록이 준비됐다는 완료를 받은 뒤 열람을 시작한다.
+- 앱을 연 주소는 컨테이너당 한 번 읽는다. 실행 중에 받은 주소도 같은 처리기를 거친다. 시작 주소를 읽는 동안 새 주소를 앱이나 라우터가 받으면 뒤늦게 도착한 시작 주소는 무시한다. 처음 받은 주소로 Flow를 시작해도 컨테이너 준비 전 화면 이동은 준비될 때까지 미뤄진다. 비동기 초기화가 있다면 호출 시점은 ApplicationFlow가 결정한다. [샘플 앱](../../examples/journal/src/features/ApplicationFeature/flows/ApplicationFlow/ApplicationFlow.ts)은 초기화 도중 받은 마지막 ID를 보관하고, 목록이 준비됐다는 완료를 받은 뒤 열람을 시작한다.
 - `linking.getInitialURL`과 `linking.subscribe`를 지정하면 해당 입력원을 쓴다. 기본값은 React Native의 [Linking](https://reactnative.dev/docs/linking)이다. `linking.filter`가 제외한 URL은 어느 쪽도 처리하지 않는다. 같은 URL을 ApplicationFlow에서 다시 구독하지 않는다.
 - `onLink`를 생략하면 `linking`을 그대로 전달한다. `linking.enabled: false`는 양쪽 URL 처리를 끈다. 이 예시는 네이티브 URL 진입을 다룬다. 앱 내부의 `navigate`, `Link`, 저장한 내비게이션 상태 복원은 URL 처리기를 거치지 않는다. Flow 전용 화면은 직접 열지 말고 해당 Flow를 호출한다.
 - 사용자가 열람 화면에서 나갈 때 ApplicationFlow가 취소를 처리해야 한다([COMP-15]). 그 밖의 실패는 서비스에 맞는 처리기를 등록한다. 앱을 URL로 여는 방법은 [네이티브 딥링크 설정](https://reactnavigation.org/docs/deep-linking/)을 참고한다.
@@ -1060,7 +1060,7 @@ export default AppStack;
 
 ## 권장 폴더 구성
 
-샘플 앱은 Feature마다 필요한 Flow와 화면 등록 정보, 내부 컴포넌트를 한곳에 둔다. 아래 트리에서는 중간 배럴과 일부 하위 파일을 생략했다.
+[샘플 앱](../../examples/journal/README.md)은 Feature마다 필요한 Flow와 화면 등록 정보, 내부 컴포넌트를 한곳에 둔다. 아래 트리에서는 중간 배럴과 일부 하위 파일을 생략했다.
 
 ```text
 src/

@@ -100,7 +100,7 @@ upload = this.action(async (signal, draft: Draft) => {
 
 The execution stays Live until the returned promise settles, even if the screen disappears. This also applies to promises created in a different JavaScript realm. A thrown error or rejected promise produces a Crash. The runtime cannot track detached work. Releasing Actions explicitly aborts the signal for pending work. The network client must honor that signal to stop a request. The execution's own `this.signal` aborts when the execution terminates.
 
-The screen can use `await upload(draft)` to read an asynchronous callback's result. Events ignored after termination and errors the runtime handles as Crashes yield `undefined`. A return value does not deliver a Completion to the caller. The journal example returns `"retry"` to the editor when a write fails and calls `complete` only after saving.
+The screen can use `await upload(draft)` to read an asynchronous callback's result. Events ignored after termination and errors the runtime handles as Crashes yield `undefined`. A return value does not deliver a Completion to the caller. The [journal example](../../examples/journal/src/features/JournalFeature/flows/ComposeFlow/ComposeFlow.ts) returns `"retry"` to the editor when a write fails and calls `complete` only after saving.
 
 ### Completion and child cleanup
 
