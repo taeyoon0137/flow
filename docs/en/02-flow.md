@@ -10,9 +10,9 @@ A Flow consists of several Actions. Presenting a screen or sending a request to 
 
 ## 2.2 Contract
 
-**[FLOW-2]** A Flow declares a Contract. Its Contract consists of the input the Flow accepts when invoked, the kinds of Outcomes it produces directly, and the format of the value each Outcome carries. If the Flow can make a Chained Invocation, its Contract also declares that possibility and identifies the target Flow ([COMP-8]).
+**[FLOW-2]** A Flow declares a Contract. Its Contract consists of the input the Flow accepts when invoked, the kinds of Outcomes it produces directly, and the format of the value each Outcome carries. If the Flow can perform a Handoff, its Contract also states this and identifies the Successor Flow ([COMP-8]).
 
-For example, a Flow that uploads a post may start a Flow that displays the new post when the upload completes. In that case, the upload Flow's Contract also names the Flow it may invoke next.
+For example, a Flow that uploads a post may start a Flow that displays the new post when the upload completes. In that case, the upload Flow's Contract also names that Flow as its Successor Flow.
 
 **[FLOW-3]** The caller depends only on the invoked Flow's Contract and the Failure codes shared throughout the application ([FLOW-7]). It cannot see how the Flow organizes its Actions. A change to that organization leaves the calling code unchanged as long as the Contract stays the same.
 

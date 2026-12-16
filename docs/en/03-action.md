@@ -2,7 +2,7 @@
 
 ## 3.1 Flow Executions and Actions
 
-**[FLOW-9]** Each invocation of a Flow creates one Flow Execution. Repeated invocations of the same Flow create distinct Flow Executions.
+**[FLOW-9]** Each Invocation of a Flow creates one Flow Execution. Repeated Invocations of the same Flow create distinct Flow Executions. A Handoff also creates one Flow Execution for the Successor Flow.
 
 **[ACT-1]** An Action is an individual operation within a Flow. Every Action belongs to exactly one Flow Execution.
 
@@ -16,9 +16,9 @@
 | --- | --- | --- |
 | View Action | The user | Screen (Page), Sheet, Dialog |
 | System Action | Systems outside the application | Networking (communication with servers), Local (on-device resources such as storage and hardware), External (other applications, external pages) |
-| Flow Invocation | Another Flow | Nested Invocation, Chained Invocation |
+| Flow Invocation | Another Flow | — |
 
-A View Action presents information to the user and accepts input. A System Action interacts with a server, the device, or another application. The Action that runs another Flow is a Flow Invocation. A Nested Invocation lets the caller receive the target's Outcomes. A Chained Invocation starts the next Flow in a sequence ([Section 5.1](05-composition.md#51-nested-and-chained-invocation)).
+A View Action presents information to the user and accepts input. A System Action interacts with a server, the device, or another application. A Flow Invocation is an Action that runs another Flow and receives its Outcomes. A Flow uses a Handoff to start the next Flow without receiving its Outcomes. A Handoff is not an Action ([Section 5.1](05-composition.md#51-invocation-and-handoff)).
 
 **[ACT-4]** A Flow Invocation is an Action.
 
@@ -28,7 +28,7 @@ Suppose the user presses “Pay” on a payment confirmation screen to begin bio
 
 **[ACT-5]** The Actions in a Flow form a flowchart that begins at the entry point. How each Action ends determines the next Action or the Flow's Outcome.
 
-Each arrow shows what lets the Flow proceed. For example, choosing “proceed” on the guidance screen starts another Flow. The guidance screen can remain available for the user to return to after the invocation ([ACT-6]).
+Each arrow shows what lets the Flow proceed. For example, choosing “proceed” on the guidance screen starts another Flow. The guidance screen can remain available for the user to return to after the Invocation ([ACT-6]).
 
 ```mermaid
 flowchart TD

@@ -1,6 +1,6 @@
 # 6. Examples
 
-Consider an application that uses biometric authentication to approve payments. When devices support different methods, what should the payment Flow request, and which Outcomes should it handle? The first example traces authentication from the payment code and checks which screen the user reaches after a successful fingerprint scan or after going back during the scan. The application startup and post upload examples then trace where the Outcomes of Chained Invocations go.
+Consider an application that uses biometric authentication to approve payments. When devices support different methods, what should the payment Flow request, and which Outcomes should it handle? The first example traces authentication from the payment code and checks which screen the user reaches after a successful fingerprint scan or after going back during the scan. The application startup and post upload examples then show who receives a Successor Flow's Outcomes.
 
 The examples and pseudocode are non-normative. Other designs can serve the same purposes.
 
@@ -62,23 +62,23 @@ At the entry point in the diagram, a single Local Action checks which methods th
 ```mermaid
 flowchart TD
     S((Entry)) --> A[/Local: check the methods the device supports/]
-    A -->|face| B1[/Nested Invocation: FacialScanFlow/]
-    A -->|fingerprint| B2[/Nested Invocation: FingerprintScanFlow/]
-    A -->|iris| B3[/Nested Invocation: IrisScanFlow/]
+    A -->|face| B1[/Flow Invocation: FacialScanFlow/]
+    A -->|fingerprint| B2[/Flow Invocation: FingerprintScanFlow/]
+    A -->|iris| B3[/Flow Invocation: IrisScanFlow/]
     A -->|none| F((Failure: Unavailable))
     B1 -->|Completion| C((Completion))
     B2 -->|Completion| C
     B3 -->|Completion| C
 ```
 
-If the device supports no method, `BiometricAuthenticateFlow` produces `Unavailable` directly. Otherwise, it invokes the appropriate Flow through Nested Invocation. The diagram shows the Completion path. A fingerprint scan illustrates both possible Outcomes.
+If the device supports no method, `BiometricAuthenticateFlow` produces `Unavailable` directly. Otherwise, it invokes the Flow for a supported method. The diagram shows the path on which the invoked Flow produces a Completion. A fingerprint scan illustrates both possible Outcomes.
 
 - **Completion.** When `FingerprintScanFlow` authenticates the user, `BiometricAuthenticateFlow` passes on the Completion as its own. A successful face or iris scan follows the same path. ([COMP-4])
 - **Failure.** If `FingerprintScanFlow` produces `NotEnrolled`, `LockedOut`, or Cancellation, `BiometricAuthenticateFlow` has no Failure Handler, so it reports the Failure as its own, preserving the code and value. Through Bubbling, its caller can receive a Failure that the Contract does not list. ([COMP-14], [FLOW-7])
 
 This is how `LockedOut` reaches the Handler in `PaymentFlow` that starts password authentication. For `Unavailable` or `NotEnrolled`, Bubbling continues one level further. With no matching Handler, `PaymentFlow` releases its own Actions and passes the same Failure to its parent in the Execution Tree. ([COMP-14])
 
-The only Actions in `BiometricAuthenticateFlow` are the check for supported methods and the Flow Invocations. Every authentication screen the user sees therefore belongs to a nested Flow. ([ACT-11])
+The only Actions in `BiometricAuthenticateFlow` are the check for supported methods and the Flow Invocations. Every authentication screen the user sees therefore belongs to a Flow that `BiometricAuthenticateFlow` invokes. ([ACT-11])
 
 ## 6.2 Scenarios
 
@@ -108,7 +108,7 @@ The same payment confirmation Screen appears in the first and last steps of the 
 
 ## 6.3 Application Startup
 
-In the biometric example, `PaymentFlow` receives the Outcome of its Nested Invocation and can proceed with the payment. During application startup, the initialization Flow reads the settings, checks the session, and invokes the main Flow through Chained Invocation. If the main Flow later fails, who receives its Failure?
+In the biometric example, `PaymentFlow` invokes the authentication Flow and uses its Outcome to proceed with payment. During application startup, the initialization Flow reads the settings, checks the session, and hands off to the main Flow, which provides the application's core functionality. If the main Flow later fails, who receives its Failure?
 
 ```text
 flow ApplicationFlow
@@ -116,14 +116,14 @@ flow ApplicationFlow
     on failed(any) -> call ErrorBoundaryFlow(error)
 
 flow ApplicationInitFlow
-  next       ApplicationMainFlow
+  handoff    ApplicationMainFlow
 
   Local: read stored settings
   Networking: check the session
-  next ApplicationMainFlow()
+  handoff ApplicationMainFlow()
 ```
 
-`ApplicationInitFlow` finishes its preparations and invokes `ApplicationMainFlow` through Chained Invocation. This links the Flows only by their order of execution, so `ApplicationInitFlow` does not receive the main Flow's Outcome. The Chained Invocation ends when the main Flow Execution begins. The initialization Flow Execution then terminates because it has no Live Actions left. The original Nested Invocation made by `ApplicationFlow` stays Live as long as the main Flow Execution is Live. ([COMP-5], [ACT-6])
+`ApplicationInitFlow` hands off to `ApplicationMainFlow` as it finishes its preparations. Only the order of execution links these two Flows, so `ApplicationInitFlow` does not receive the main Flow's Outcomes. After the Handoff, the initialization Flow Execution terminates because it has no Live Actions left. The original Invocation of `ApplicationInitFlow` by `ApplicationFlow` stays Live as long as the main Flow Execution is Live. ([COMP-5], [ACT-6])
 
 In the Execution Tree, both Flows are children of `ApplicationFlow`. If `ApplicationMainFlow` fails, its parent receives the Failure. The parent's `on failed(any)` Handler passes any Failure that reaches it to `ErrorBoundaryFlow`. If `ApplicationFlow` leaves a Failure it receives unhandled, the application terminates. ([COMP-7], [COMP-11], [COMP-15])
 
@@ -138,18 +138,18 @@ flow PostUploadFlow
   input      draft: Draft
   completed  post: Post
   failed     UploadRejected
-  next       PostViewFlow
+  handoff    PostViewFlow
 
 flow HomeFlow
   Screen: home
     on "Write" ->
       call PostUploadFlow(draft)
-        on completed(post, chained) -> refresh the home list
+        on completed(post, handedOff) -> refresh the home list
         on failed(UploadRejected)   -> explain why it was rejected
         on failed(Cancelled)        -> stay on home
 ```
 
-The `next` entry in the Contract names the target of Chained Invocation. The `chained` value indicates whether that invocation accompanied this particular Completion. When `PostUploadFlow` produces a Completion, releases its screens, and invokes `PostViewFlow`, `HomeFlow` refreshes its list without presenting a new screen. Once the Chained Invocation is complete, the execution of `PostUploadFlow` terminates. ([COMP-8], [COMP-9], [COMP-5], [ACT-9], [ACT-6])
+The `handoff` entry in the Contract names the Successor Flow. The `handedOff` value in a Completion indicates whether a Handoff accompanied that Completion. When `PostUploadFlow` produces a Completion, releases all its screens, and hands off to `PostViewFlow`, `HomeFlow` refreshes its list without presenting a new screen. The execution of `PostUploadFlow` terminates after the Handoff. ([COMP-8], [COMP-9], [COMP-5], [ACT-9], [ACT-6])
 
 Who receives the Outcome that `PostViewFlow` subsequently produces?
 

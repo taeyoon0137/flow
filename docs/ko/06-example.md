@@ -1,6 +1,6 @@
 # 6. 예시
 
-생체 인증으로 결제를 승인하는 애플리케이션을 생각해 보자. 기기마다 인증 수단이 다를 때 결제 Flow는 무엇을 요청하고 어떤 결과를 처리해야 할까? 먼저 결제 코드에서 인증 과정을 따라간 뒤, 지문 인식을 마치거나 도중에 뒤로 갔을 때 사용자가 어느 화면에 이르는지 확인한다. 이어서 애플리케이션 시작과 게시글 업로드를 통해 후속 호출의 결과가 어디로 가는지 살펴본다.
+생체 인증으로 결제를 승인하는 애플리케이션을 생각해 보자. 기기마다 인증 수단이 다를 때 결제 Flow는 무엇을 요청하고 어떤 결과를 처리해야 할까? 먼저 결제 코드에서 인증 과정을 따라간 뒤, 지문 인식을 마치거나 도중에 뒤로 갔을 때 사용자가 어느 화면에 이르는지 확인한다. 이어서 애플리케이션 시작과 게시글 업로드 예시에서 후속 Flow의 결과를 누가 받는지 살펴본다.
 
 예시와 의사 코드는 모두 비규범적이다. 같은 목적을 달성하는 설계는 여러 가지가 있을 수 있다.
 
@@ -62,23 +62,23 @@ BiometricAuthenticateFeature
 ```mermaid
 flowchart TD
     S((진입)) --> A[/Local: 기기가 지원하는 수단 확인/]
-    A -->|얼굴| B1[/하위 호출: FacialScanFlow/]
-    A -->|지문| B2[/하위 호출: FingerprintScanFlow/]
-    A -->|홍채| B3[/하위 호출: IrisScanFlow/]
+    A -->|얼굴| B1[/Flow 호출: FacialScanFlow/]
+    A -->|지문| B2[/Flow 호출: FingerprintScanFlow/]
+    A -->|홍채| B3[/Flow 호출: IrisScanFlow/]
     A -->|없음| F((실패: Unavailable))
     B1 -->|완료| C((완료))
     B2 -->|완료| C
     B3 -->|완료| C
 ```
 
-지원하는 수단이 없으면 `BiometricAuthenticateFlow`가 직접 `Unavailable`을 낸다. 수단이 있으면 해당 Flow를 하위 호출한다. 그림에는 하위 호출이 완료를 내는 경로가 나타나 있다. 지문 인증을 예로 들면 다음 두 결과가 가능하다.
+지원하는 수단이 없으면 `BiometricAuthenticateFlow`가 직접 `Unavailable`을 낸다. 지원하는 수단이 있으면 그 수단에 맞는 Flow를 호출한다. 그림은 호출된 Flow가 완료를 내는 경로를 보여 준다. 지문 인증을 예로 들면 다음 두 결과가 가능하다.
 
 - **완료.** `FingerprintScanFlow`가 인증을 마치면 `BiometricAuthenticateFlow`는 받은 완료를 자신의 완료로 낸다. 얼굴·홍채 인증도 같은 방식으로 완료를 전달한다. ([COMP-4])
 - **실패.** `FingerprintScanFlow`가 `NotEnrolled`, `LockedOut` 또는 취소를 내면, 실패 처리기가 없는 `BiometricAuthenticateFlow`는 코드와 값을 그대로 자신의 실패로 낸다. 이 버블링 경로를 따라 호출자는 계약에 적히지 않은 실패도 받는다. ([COMP-14], [FLOW-7])
 
 `LockedOut`은 이렇게 `PaymentFlow`까지 올라와 비밀번호 인증 처리기에 이른다. `Unavailable`이나 `NotEnrolled`가 올라오면 버블링은 한 단계 더 이어진다. 해당 처리기가 없는 `PaymentFlow`도 자신의 Action을 모두 해제하고 실행 트리의 부모에게 같은 실패를 낸다. ([COMP-14])
 
-`BiometricAuthenticateFlow` 자신의 Action은 인증 수단 확인과 Flow 호출뿐이다. 따라서 인증 과정에서 사용자가 보는 화면은 모두 하위 호출된 Flow에 속한다. ([ACT-11])
+`BiometricAuthenticateFlow` 자신의 Action은 인증 수단 확인과 Flow 호출뿐이다. 따라서 인증 중에 사용자가 보는 화면은 모두 `BiometricAuthenticateFlow`가 호출한 Flow에 속한다. ([ACT-11])
 
 ## 6.2 Scenario
 
@@ -108,7 +108,7 @@ Scenario: 지문 인식 중 뒤로 가기
 
 ## 6.3 애플리케이션의 시작
 
-생체 인증 사례에서는 `PaymentFlow`가 하위 호출한 인증 Flow의 결과를 받아 결제를 이어 갔다. 애플리케이션을 시작할 때는 초기화 Flow가 설정을 읽고 세션을 확인한 뒤 주 기능을 맡은 메인 Flow를 후속 호출한다. 메인 Flow가 나중에 실패하면 누가 받는가?
+생체 인증 예시에서 `PaymentFlow`는 인증 Flow를 호출하고 그 결과를 받아 결제를 이어 갔다. 애플리케이션을 시작할 때는 초기화 Flow가 설정을 읽고 세션을 확인한 뒤 주 기능을 맡은 메인 Flow에 인계한다. 메인 Flow가 나중에 실패하면 누가 받는가?
 
 ```text
 flow ApplicationFlow
@@ -116,14 +116,14 @@ flow ApplicationFlow
     on failed(any) -> call ErrorBoundaryFlow(error)
 
 flow ApplicationInitFlow
-  next       ApplicationMainFlow
+  handoff    ApplicationMainFlow
 
   Local: 저장된 설정을 읽는다
   Networking: 세션을 확인한다
-  next ApplicationMainFlow()
+  handoff ApplicationMainFlow()
 ```
 
-`ApplicationInitFlow`는 준비를 마치면서 `ApplicationMainFlow`를 후속 호출한다. 두 Flow는 실행 순서로만 연결되므로 `ApplicationInitFlow`는 메인 Flow의 결과를 받지 않는다. 메인 Flow 실행이 생기면 후속 호출은 끝나고, 활성인 Action이 남지 않은 초기화 Flow 실행은 종료된다. `ApplicationFlow`가 처음에 한 하위 호출은 메인 Flow 실행이 활성인 동안에도 활성을 유지한다. ([COMP-5], [ACT-6])
+`ApplicationInitFlow`는 준비를 마치면서 `ApplicationMainFlow`에 인계한다. 두 Flow는 실행 순서로만 연결되므로 `ApplicationInitFlow`는 메인 Flow의 결과를 받지 않는다. 인계를 마치면 초기화 Flow 실행은 활성인 Action이 남지 않아 종료된다. 메인 Flow 실행이 활성인 동안에는 `ApplicationFlow`의 초기화 Flow 호출도 활성을 유지한다. ([COMP-5], [ACT-6])
 
 실행 트리에서는 두 Flow 모두 `ApplicationFlow`의 자식이다. 따라서 `ApplicationMainFlow`가 실패를 내면 부모인 `ApplicationFlow`가 받는다. 예시의 `on failed(any)` 처리기는 이처럼 부모까지 도달한 실패를 `ErrorBoundaryFlow`에 넘긴다. `ApplicationFlow`가 받은 실패를 처리하지 않으면 애플리케이션은 종료된다. ([COMP-7], [COMP-11], [COMP-15])
 
@@ -138,18 +138,18 @@ flow PostUploadFlow
   input      draft: Draft
   completed  post: Post
   failed     UploadRejected
-  next       PostViewFlow
+  handoff    PostViewFlow
 
 flow HomeFlow
   Screen: 홈
     on "글쓰기" ->
       call PostUploadFlow(draft)
-        on completed(post, chained) -> 홈 목록을 갱신한다
+        on completed(post, handedOff) -> 홈 목록을 갱신한다
         on failed(UploadRejected)   -> 거절 사유를 안내한다
         on failed(Cancelled)        -> 홈에 머문다
 ```
 
-계약의 `next`에는 후속 호출의 대상이 적혀 있다. 완료에 담긴 `chained`는 이번 완료와 함께 후속 호출이 일어났는지를 알려 준다. `PostUploadFlow`가 완료를 내면서 자신의 화면을 모두 해제하고 `PostViewFlow`를 후속 호출하면, `HomeFlow`는 새 화면을 띄우지 않고 목록만 갱신한다. 후속 호출을 마친 `PostUploadFlow`의 실행은 종료된다. ([COMP-8], [COMP-9], [COMP-5], [ACT-9], [ACT-6])
+계약에서 `handoff`는 후속 Flow를 지정한다. 완료에 담긴 `handedOff`는 그 완료와 함께 인계가 일어났는지를 나타낸다. `PostUploadFlow`가 완료를 내면서 자신의 화면을 모두 해제하고 `PostViewFlow`에 인계하면, `HomeFlow`는 새 화면을 띄우지 않고 목록만 갱신한다. 인계를 마친 `PostUploadFlow`의 실행은 종료된다. ([COMP-8], [COMP-9], [COMP-5], [ACT-9], [ACT-6])
 
 이후 `PostViewFlow`가 낸 결과는 어떻게 되는가?
 
