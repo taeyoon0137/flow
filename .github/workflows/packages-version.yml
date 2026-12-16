@@ -3,9 +3,8 @@ name: "Packages: Version"
 # Opens or updates the pull request into develop that applies pending
 # changesets (package versions and CHANGELOG.md files).
 #
-# A pull request opened with the default GITHUB_TOKEN does not trigger other
-# workflows. To run the checks on it, store a token with contents and
-# pull-requests write access as the RELEASE_PR_TOKEN secret.
+# With GITHUB_TOKEN, enable PR creation in the repository's Actions settings.
+# A maintainer may need to approve the checks on the generated pull request.
 
 on:
   push:
