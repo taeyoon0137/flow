@@ -21,12 +21,15 @@
 ```
 docs/ko/              한국어 본문 (원본)
 docs/en/              영문 번역 (ko와 파일명·구조 동일)
-terms.json            용어의 기계 판독용 원본
-scripts/check.py      정합성 검사
+scripts/check/        정합성 검사 (pnpm check)
 commitlint.config.mts  커밋 메시지 규칙
 .husky/               Git 훅 (commit-msg)
 .agents/skills/       에이전트 스킬 (.claude/skills는 이 디렉터리의 심볼릭 링크)
-.github/workflows/    check, commitlint, release
+.github/workflows/    check, commitlint, release (개념서)
+package.json, pnpm-workspace.yaml, pnpm-lock.yaml
+                      pnpm 워크스페이스
+biome.json            린트·포맷 (값은 eslint-config-taeyoon 기준, 마크다운 제외)
+tsconfig.json         TypeScript 공통 설정 (scripts/tsconfig.json은 검사 스크립트용)
 ```
 
 ## 작성 파이프라인
@@ -40,13 +43,13 @@ commitlint.config.mts  커밋 메시지 규칙
 3. **번역 — Codex** (`.agents/skills/translate`)
    확정된 한국어 본문을 `docs/en/`으로 옮긴다. 제목 구조와 규칙 ID가 한국어판과 정확히 대응해야 한다.
 4. **검사 — 누구나**
-   `python3 scripts/check.py`가 통과해야 PR을 올린다.
+   `pnpm check`가 통과해야 PR을 올린다.
 
 한 PR 안에서 1→2→3을 모두 마치는 것이 기본이다. 한국어 본문만 바꾸고 영문을 남겨 두면 검사가 실패한다.
 
 ## 문서 규약
 
-- **용어**: 핵심 개념은 한국어 본문에서도 영문 표기를 쓴다(Feature, Flow, Action, Scenario 등). 음차 표기(플로우, 액션, 피처, 시나리오)는 쓰지 않는다. 용어 목록과 비권장 표기의 원본은 `terms.json`이며, 용어를 추가·변경하면 `terms.json`과 양쪽 언어의 `glossary.md`를 함께 고친다.
+- **용어**: 핵심 개념은 한국어 본문에서도 영문 표기를 쓴다(Feature, Flow, Action, Scenario 등). 음차 표기(플로우, 액션, 피처, 시나리오)는 쓰지 않는다. 용어의 원본은 양쪽 언어의 `glossary.md`다. 용어를 추가·변경하면 두 용어집의 같은 위치에 함께 고친다. 비권장 표기의 목록은 `scripts/check/constants/discouragedSpellings.ts`에 둔다.
 - **규칙 ID**: 규범적 문장은 `**[FLOW-3]**`처럼 굵은 ID로 시작한다. 접두사는 `FEAT`, `FLOW`, `ACT`, `COMP`. ID는 한 번 부여하면 **재사용하거나 번호를 다시 매기지 않는다.** 규칙을 없애면 번호를 비워 둔다. 다른 곳에서 인용할 때는 `[FLOW-3]`처럼 쓴다.
 - **규범 표현**: 규칙 문장은 단정형("~한다", "~할 수 없다")으로 쓴다. 설명·근거·예시는 규칙과 문단을 분리한다.
 - **예시 코드**: 특정 언어에 종속되지 않는 의사 코드로 쓰고, 비규범적임을 밝힌다.
@@ -55,13 +58,15 @@ commitlint.config.mts  커밋 메시지 규칙
 
 ## 정합성 검사
 
-`python3 scripts/check.py`가 검사하는 것:
+`pnpm check`(`scripts/check/`)가 마크다운을 문법 트리로 읽어 검사하는 것:
 
-- `CLAUDE.md`가 `AGENTS.md`의 심볼릭 링크인지
+- `CLAUDE.md`가 `AGENTS.md`의, `.claude/skills`가 `.agents/skills`의 심볼릭 링크인지
 - `docs/ko`와 `docs/en`의 파일 집합이 같은지, 각 쌍의 제목 수준 순서·코드 블록 수·규칙 ID 순서가 같은지
 - 규칙 ID가 언어별로 유일하게 정의되는지, 인용된 ID가 모두 정의되어 있는지
-- `terms.json`의 용어가 양쪽 `glossary.md`에 있는지, 비권장 표기가 본문에 쓰이지 않았는지
-- 모든 마크다운의 상대 링크와 앵커가 유효한지
+- 루트 `README.md`와 `README.en.md`의 제목 수준 순서·코드 블록 수·규칙 ID 순서가 같은지
+- 두 `glossary.md`의 표와 행 수가 같고 모든 행에 굵은 용어가 있는지, 한글이 없는 용어가 같은 위치에서 같은 표기인지
+- 비권장 표기가 본문과 루트 README에 쓰이지 않았는지 (조사가 붙은 경우까지, 다른 낱말 안의 일치는 제외)
+- 모든 마크다운의 상대 링크와 앵커가 유효한지 (remark-validate-links)
 
 기계 검사는 형식적 정합성만 본다. 정의 간 모순, 반례, 번역의 의미 일치는 에이전트가 직접 읽고 검토한다.
 

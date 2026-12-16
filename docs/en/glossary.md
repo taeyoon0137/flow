@@ -1,6 +1,6 @@
 # Glossary
 
-The `terms.json` file at the repository root is the machine-readable source for these terms.
+This glossary is the source of the terms. Each row corresponds to the row in the same position in the Korean glossary.
 
 ## Building Blocks
 

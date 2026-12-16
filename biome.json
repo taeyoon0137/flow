@@ -1,0 +1,139 @@
+{
+  "$schema": "https://biomejs.dev/schemas/2.6.11/schema.json",
+  "vcs": {
+    "enabled": true,
+    "clientKind": "git",
+    "useIgnoreFile": true,
+    "defaultBranch": "main"
+  },
+  "files": {
+    "ignoreUnknown": true,
+    "includes": ["**", "!**/dist", "!**/node_modules", "!.mise", "!**/*.md"]
+  },
+  "formatter": {
+    "enabled": true,
+    "indentStyle": "space",
+    "indentWidth": 2,
+    "lineWidth": 120,
+    "lineEnding": "lf"
+  },
+  "linter": {
+    "enabled": true,
+    "rules": {
+      "preset": "recommended",
+      "correctness": {
+        "noUnusedVariables": "error",
+        "noUnusedFunctionParameters": "error",
+        "noUnusedImports": "warn",
+        "noSwitchDeclarations": "off",
+        "noUndeclaredVariables": "off",
+        "useHookAtTopLevel": "error",
+        "useExhaustiveDependencies": "off"
+      },
+      "style": {
+        "useConst": "error",
+        "useBlockStatements": "off"
+      },
+      "suspicious": {
+        "noRedeclare": "off",
+        "noImportAssign": "off"
+      }
+    }
+  },
+  "assist": {
+    "actions": {
+      "source": {
+        "organizeImports": {
+          "level": "on",
+          "options": {
+            "groups": [
+              {
+                "type": false,
+                "source": [":STYLE:"]
+              },
+              ":BLANK_LINE:",
+              {
+                "type": false,
+                "source": [
+                  "react",
+                  "react-dom",
+                  "react-router-dom",
+                  "react-native",
+                  "react-native-reanimated",
+                  "recoil",
+                  "react-query",
+                  "next",
+                  "next/*",
+                  "zod",
+                  "lodash",
+                  "axios",
+                  "superagent"
+                ]
+              },
+              ":BLANK_LINE:",
+              {
+                "type": false,
+                "source": ["react-*", "!react-native*"]
+              },
+              ":BLANK_LINE:",
+              {
+                "type": false,
+                "source": ["react-native-*", "*-react-native"]
+              },
+              ":BLANK_LINE:",
+              {
+                "type": false,
+                "source": [":NODE:"]
+              },
+              ":BLANK_LINE:",
+              {
+                "type": false,
+                "source": [":PACKAGE:"]
+              },
+              ":BLANK_LINE:",
+              {
+                "type": false,
+                "source": ["@/*"]
+              },
+              ":BLANK_LINE:",
+              {
+                "type": false,
+                "source": ["./**"]
+              },
+              ":BLANK_LINE:",
+              {
+                "type": false,
+                "source": ["../**"]
+              },
+              ":BLANK_LINE:",
+              {
+                "type": false
+              },
+              ":BLANK_LINE:",
+              {
+                "type": true
+              }
+            ]
+          }
+        }
+      }
+    }
+  },
+  "javascript": {
+    "formatter": {
+      "arrowParentheses": "always",
+      "bracketSameLine": false,
+      "bracketSpacing": true,
+      "jsxQuoteStyle": "double",
+      "quoteStyle": "double",
+      "semicolons": "always",
+      "trailingCommas": "all"
+    }
+  },
+  "json": {
+    "formatter": {
+      "expand": "auto",
+      "trailingCommas": "none"
+    }
+  }
+}

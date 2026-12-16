@@ -7,4 +7,4 @@
 - [ ] Design and draft (ko)
 - [ ] Prose edit (ko)
 - [ ] Translation (en)
-- [ ] `python3 scripts/check.py` passes
+- [ ] `pnpm check` passes
