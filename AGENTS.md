@@ -30,6 +30,8 @@ commitlint.config.mts  커밋 메시지 규칙
 .github/workflows/    check, commitlint, release (개념서)
                       packages (패키지)
 packages/core/        @taeyoon0137/flow-core: 라우터와 무관한 실행 의미론
+packages/react-navigation/
+                      @taeyoon0137/flow-react-navigation: react-navigation 결합
 .changeset/           패키지 버전과 변경 기록 (changesets)
 package.json, pnpm-workspace.yaml, pnpm-lock.yaml
                       pnpm 워크스페이스
@@ -103,7 +105,7 @@ pnpm check            # 문서 정합성 검사
 - 새 테스트는 소유자의 확인을 받고 만든다.
 - 규칙을 구현한 코드에는 규칙 ID를 주석으로 남기고, 식별자에는 `docs/en/glossary.md`의 영문 표기를 쓴다.
 - 본문의 규칙이 바뀌면 패키지 README의 규칙 대응 표도 함께 고친다.
-- 패키지를 바꾸는 PR에는 `pnpm changeset`으로 만든 changeset을 넣는다. changeset 설명은 **영어로** 쓴다(버전 PR 본문이 되어 commitlint를 거친다).
+- 패키지를 바꾸는 PR에는 `pnpm changeset`으로 만든 changeset을 넣는다. changeset 설명은 **영어로** 쓴다(버전 PR 본문이 되어 commitlint를 거친다). 두 패키지는 항상 같은 버전이다(`.changeset/config.json`의 `fixed`).
 - 패키지 버전: 공개 API가 호환되지 않게 바뀌면 major, 기능이 추가되면 minor, 수정이면 patch. 개념서 버전과는 별개다.
 
 ## Git 워크플로

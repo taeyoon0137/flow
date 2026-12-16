@@ -6,7 +6,7 @@
   "scripts": {
     "check": "node scripts/check/index.ts",
     "lint": "biome check",
-    "typecheck": "tsc -p scripts && pnpm -r typecheck",
+    "typecheck": "tsc -p scripts && pnpm --filter @taeyoon0137/flow-react-navigation... build && pnpm -r typecheck",
     "build": "pnpm -r build",
     "test": "node --test packages/core/test/*.test.mjs",
     "changeset": "changeset"

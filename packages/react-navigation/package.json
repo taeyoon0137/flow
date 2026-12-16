@@ -1,0 +1,40 @@
+{
+  "name": "@taeyoon0137/flow-react-navigation",
+  "version": "1.0.0",
+  "description": "Example implementation of Flow-based design on react-navigation. For testing purposes only; fork it to use in production.",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": ["dist", "README.md", "README.en.md"],
+  "scripts": {
+    "build": "tsup",
+    "typecheck": "tsc"
+  },
+  "peerDependencies": {
+    "@react-navigation/native": "^7.5.3",
+    "react": ">=19.1.0",
+    "react-native": "*"
+  },
+  "devDependencies": {
+    "@react-navigation/native": "7.5.3",
+    "@taeyoon0137/flow-core": "workspace:*",
+    "@types/react": "19.3.3",
+    "react": "19.3.0",
+    "react-native": "0.88.2",
+    "tsup": "9.0.0",
+    "typescript": "6.0.3"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/taeyoon0137/flow.git",
+    "directory": "packages/react-navigation"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}
