@@ -31,3 +31,6 @@ __pycache__/
 
 # Node
 node_modules/
+
+# Build output
+dist/
