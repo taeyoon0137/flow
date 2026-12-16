@@ -17,6 +17,8 @@
 7. [관련 개념](docs/ko/07-related-concepts.md)
 8. [용어집](docs/ko/glossary.md)
 
+React Native 앱에 적용하려면 [앱에서 선언할 것](packages/react-navigation/README.md#앱에서-선언할-것)부터 읽는다. [여백 샘플 앱](examples/journal/README.md)에서 기록 작성·저장·열람을 따라가며 [Core](packages/core/README.md)와 [React Navigation](packages/react-navigation/README.md)의 구현을 살펴볼 수 있다.
+
 ## 버전
 
 배포된 문서는 `main` 브랜치에 있으며 `vX.Y.Z` 태그로 버전을 구분한다. `develop` 브랜치는 작업 중인 내용이다.
