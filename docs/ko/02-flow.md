@@ -54,7 +54,7 @@ Feature는 한 기능군에 속하는 Flow를 모아 놓은 단위다.
 
 ### 기능군의 구성
 
-아래 목록은 애플리케이션의 Flow를 기능군별로 정리한 예다. 애플리케이션의 시작과 관련된 Flow를 한곳에 묶고, 생체 인증과 관련된 Flow를 다른 곳에 묶었다. 어디에 경계를 그을지는 설계자가 정한다.
+아래 목록은 애플리케이션의 Flow를 기능군별로 정리한 예다. 애플리케이션의 시작과 관련된 Flow를 한곳에 묶고, 인증과 관련된 Flow를 다른 곳에 묶었다. 어디에 경계를 그을지는 설계자가 정한다.
 
 ```text
 ApplicationFeature
@@ -62,11 +62,12 @@ ApplicationFeature
 ├── ApplicationInitFlow
 └── ApplicationMainFlow
 
-BiometricAuthenticateFeature
+AuthenticateFeature
 ├── BiometricAuthenticateFlow
 ├── FacialScanFlow
 ├── FingerprintScanFlow
-└── IrisScanFlow
+├── IrisScanFlow
+└── PasswordAuthenticateFlow
 ```
 
 목록의 들여쓰기는 소속을 나타낸다. `BiometricAuthenticateFlow`와 `FingerprintScanFlow`는 같은 깊이에 있다. 실행할 때는 전자가 후자를 호출할 수 있다. 어느 Flow가 어느 Flow를 호출하는지는 각 Flow의 동작을 살펴봐야 알 수 있다([6.1절](06-example.md#61-생체-인증)).
@@ -75,6 +76,8 @@ BiometricAuthenticateFeature
 
 ### 공개 범위
 
-원칙적으로는 어느 Flow에서든 소속 Feature에 관계없이 다른 모든 Flow를 호출할 수 있다. 애플리케이션이 커지면 설계자는 일부 Flow를 Feature 밖에 공개하고 나머지는 내부에서만 쓸 수 있다. 예를 들어 외부에는 생체 인증을 요청하는 Flow를 공개하고, 얼굴·지문·홍채 인증 Flow는 내부에서만 쓰도록 정할 수 있다. 공개 범위를 구분할지와 그 기준은 설계자가 정한다.
+Flow의 소속은 그 Flow를 호출할 수 있는 범위를 정하지 않는다. 설계자는 한 Feature의 모든 Flow를 공개하고, 목적에 따라 어떤 Flow를 호출하면 좋은지 안내할 수 있다.
+
+예를 들어 인증 수단의 선택까지 맡기려면 `BiometricAuthenticateFlow`를 호출한다. 지문 인증이 필요한 경우에는 `FingerprintScanFlow`를 직접 호출할 수 있다. 두 Flow는 각각의 계약에 따라 동작한다. 설계자는 애플리케이션의 필요에 따라 공개 범위를 별도로 제한할 수도 있다.
 
 [다음 장 · 3. Action](03-action.md)

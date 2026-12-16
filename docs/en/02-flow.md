@@ -54,7 +54,7 @@ A Feature groups Flows from a single area of functionality.
 
 ### Grouping Flows
 
-The following list groups an application's Flows by area of functionality. One Feature groups the Flows involved in starting the application. Another groups the Flows for biometric authentication. The designer decides where to draw these boundaries.
+The following list groups an application's Flows by area of functionality. One Feature groups the Flows involved in starting the application. Another groups the Flows for authentication. The designer decides where to draw these boundaries.
 
 ```text
 ApplicationFeature
@@ -62,11 +62,12 @@ ApplicationFeature
 ├── ApplicationInitFlow
 └── ApplicationMainFlow
 
-BiometricAuthenticateFeature
+AuthenticateFeature
 ├── BiometricAuthenticateFlow
 ├── FacialScanFlow
 ├── FingerprintScanFlow
-└── IrisScanFlow
+├── IrisScanFlow
+└── PasswordAuthenticateFlow
 ```
 
 Indentation shows membership. The list places `BiometricAuthenticateFlow` and `FingerprintScanFlow` at the same level. At runtime, the former can invoke the latter. To see which Flow invokes which, look at what each Flow does, as in the [biometric authentication example](06-example.md#61-biometric-authentication).
@@ -75,6 +76,8 @@ The ApplicationFlow is responsible for the application as a whole. Like every Fl
 
 ### Visibility
 
-In principle, any Flow can invoke any other Flow, regardless of which Features they belong to. As the application grows, the designer may expose some Flows to outside callers and keep others internal to the Feature. For example, callers outside the biometric authentication Feature might be able to request authentication while only Flows within it can invoke the individual face, fingerprint, and iris scans. The designer decides whether to restrict visibility and how to do so.
+Feature membership alone places no limits on who can invoke a Flow. A designer can expose every Flow in a Feature and recommend which one to invoke for each purpose.
+
+For example, invoke `BiometricAuthenticateFlow` to delegate the choice of authentication method. When fingerprint authentication is required, invoke `FingerprintScanFlow` directly. Each Flow follows its own contract. Designers can also restrict visibility when the application requires it.
 
 [Next chapter · 3. Action](03-action.md)
