@@ -1,0 +1,39 @@
+name: "Packages: Version"
+
+# Opens or updates the pull request into develop that applies pending
+# changesets (package versions and CHANGELOG.md files).
+#
+# A pull request opened with the default GITHUB_TOKEN does not trigger other
+# workflows. To run the checks on it, store a token with contents and
+# pull-requests write access as the RELEASE_PR_TOKEN secret.
+
+on:
+  push:
+    branches: [develop]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: packages-release
+  cancel-in-progress: false
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: develop
+      - uses: jdx/mise-action@v5
+        with:
+          version: "2026.12.4"
+      - run: pnpm install --frozen-lockfile
+      - uses: changesets/action@v2
+        with:
+          pr-base-branch: develop
+          pr-title: "chore(packages): version example implementations"
+          commit-message: "chore(packages): version example implementations"
+          github-token: ${{ secrets.RELEASE_PR_TOKEN || github.token }}

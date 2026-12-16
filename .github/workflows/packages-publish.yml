@@ -1,0 +1,46 @@
+name: "Packages: Publish"
+
+# Run manually after the version pull request is merged. Publishes every package
+# whose version is not on npm yet and pushes a <package>@<version> git tag for
+# each (changeset publish). If changesets are still pending, changesets/action
+# updates the version pull request instead and publishes nothing.
+#
+# Authentication is npm trusted publishing: register this file
+# (packages-publish.yml) as the trusted publisher of each package on npmjs.com.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+  id-token: write
+
+concurrency:
+  group: packages-release
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: develop
+      - uses: jdx/mise-action@v5
+        with:
+          version: "2026.12.4"
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm check
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm build
+      - run: pnpm test
+      - uses: changesets/action@v2
+        with:
+          publish-script: pnpm changeset publish
+          create-github-releases: false
+          pr-base-branch: develop
+          pr-title: "chore(packages): version example implementations"
+          commit-message: "chore(packages): version example implementations"
+          github-token: ${{ secrets.RELEASE_PR_TOKEN || github.token }}
