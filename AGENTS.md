@@ -118,7 +118,8 @@ pnpm check            # 문서 정합성 검사
 - 패키지 배포는 개념서 배포와 따로 한다. 버전 커밋을 만드는 것은 패키지뿐이며, 이 커밋도 `develop` 대상 PR로만 들어간다.
   1. changeset이 `develop`에 들어가면 `Packages: Version` 워크플로가 버전 PR(`chore(packages): version example implementations`)을 열거나 갱신한다. 이 PR이 `package.json` 버전과 `CHANGELOG.md`를 고친다.
   2. 버전 PR을 다른 PR처럼 검토하고 squash로 머지한다.
-  3. 같은 저장소의 `changeset-release/develop` 또는 `update/package-versions`에서 `develop`으로 버전 PR을 머지하면 `Packages: Publish`가 해당 머지 커밋을 검사·빌드한 뒤 npm에 자동으로 공개하고 `<패키지 이름>@<버전>` 태그를 붙인다. 각 패키지의 npm Trusted Publisher에 `packages-publish.yml`과 직접 공개 권한을 등록한다. 실패한 배포는 `develop`에서 수동으로 재시도할 수 있다. 처리하지 않은 changeset이 남아 있으면 배포하지 않고 버전 PR을 갱신한다.
+  3. 같은 저장소의 `changeset-release/develop` 또는 `update/package-versions`에서 `develop`으로 버전 PR을 머지하면 `Packages: Publish`가 해당 머지 커밋을 검사·빌드한 뒤 npm에 자동으로 공개하고 `<패키지 이름>@<버전>` 태그를 붙인다. 처리하지 않은 changeset이 남아 있으면 배포하지 않고 버전 PR을 갱신한다.
+  4. 각 패키지의 npm Trusted Publisher에 `packages-publish.yml`과 직접 공개 권한을 등록한다. 수동 실행의 기본값인 `verify`는 게시 없이 OIDC 토큰 교환만 확인한다. [npm이 요구하는 최초 배포 기한](https://docs.npmjs.com/trusted-publishers/#trusted-publisher-configuration-expiry)은 별도로 확인한다. 실패한 배포는 `develop`에서 `publish`를 선택해 재시도할 수 있다.
 - 커밋 메시지는 **영어로** 쓴다. 형식은 [Conventional Commits](https://www.conventionalcommits.org/)를 따른다(`docs: ...`, `feat: ...`, `fix: ...`, `ci: ...` 등). 개념서 본문의 변경은 `docs`를 쓴다.
 - PR 제목과 본문은 squash 커밋 메시지가 되므로 같은 규칙을 따른다.
 - commitlint가 로컬 커밋(Husky의 `commit-msg` 훅)과 CI에서 이를 검사한다. 클론한 뒤 저장소 루트에서 `mise trust`, `mise install`, `mise exec -- husky`를 차례로 실행하면 훅이 켜진다.

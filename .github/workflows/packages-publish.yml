@@ -8,19 +8,52 @@ on:
     branches: [develop]
     types: [closed]
   workflow_dispatch:
+    inputs:
+      operation:
+        description: Check npm authentication or retry publication on develop
+        type: choice
+        required: true
+        default: verify
+        options: [verify, publish]
 
 permissions:
-  contents: write
-  pull-requests: write
   id-token: write
 
 jobs:
+  verify:
+    if: github.event_name == 'workflow_dispatch' && inputs.operation == 'verify'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check OIDC exchange without uploading a package
+        uses: actions/github-script@v8
+        with:
+          script: |
+            for (const name of ["@taeyoon0137/flow-core", "@taeyoon0137/flow-react-navigation"]) {
+              const idToken = await core.getIDToken("npm:registry.npmjs.org");
+              const path = name.replace("/", "%2f");
+              const response = await fetch(`https://registry.npmjs.org/-/npm/v1/oidc/token/exchange/package/${path}`, {
+                method: "POST",
+                headers: { Authorization: `Bearer ${idToken}` },
+                redirect: "error",
+                signal: AbortSignal.timeout(15000),
+              });
+              if (!response.ok || !(await response.json()).token) {
+                core.setFailed(`${name} OIDC exchange failed (HTTP ${response.status})`);
+                continue;
+              }
+              core.info(`${name} accepted GitHub OIDC. No package was uploaded.`);
+            }
+
   publish:
     if: >-
-      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/develop') ||
+      (github.event_name == 'workflow_dispatch' && inputs.operation == 'publish' && github.ref == 'refs/heads/develop') ||
       (github.event.pull_request.merged &&
        github.event.pull_request.head.repo.full_name == github.repository &&
        (github.head_ref == 'changeset-release/develop' || github.head_ref == 'update/package-versions'))
+    permissions:
+      contents: write
+      pull-requests: write
+      id-token: write
     concurrency:
       group: packages-publish
       cancel-in-progress: false
