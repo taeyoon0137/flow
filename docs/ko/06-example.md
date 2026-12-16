@@ -45,14 +45,15 @@ flow PaymentFlow
 
 ### Feature의 구성
 
-이 예시에서는 생체 인증을 요청받는 Flow 하나와 얼굴·지문·홍채 인증을 각각 수행하는 Flow 셋을 같은 Feature에 둔다.
+이 예시에서는 생체 인증을 요청받는 Flow 하나와 얼굴·지문·홍채 인증을 각각 수행하는 Flow 셋, 비밀번호 인증을 수행하는 Flow 하나를 같은 Feature에 둔다.
 
 ```text
-BiometricAuthenticateFeature
+AuthenticateFeature
 ├── BiometricAuthenticateFlow   생체 인증을 한다
 ├── FacialScanFlow              얼굴로 인증한다
 ├── FingerprintScanFlow         지문으로 인증한다
-└── IrisScanFlow                홍채로 인증한다
+├── IrisScanFlow                홍채로 인증한다
+└── PasswordAuthenticateFlow    비밀번호로 인증한다
 ```
 
 ### Flow 내부

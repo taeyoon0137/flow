@@ -45,14 +45,15 @@ Of the Failures it receives, this caller handles `LockedOut` and Cancellation it
 
 ### Feature Structure
 
-This Feature groups the Flow that accepts authentication requests with three Flows that perform face, fingerprint, and iris scans.
+This Feature groups the Flow that accepts biometric authentication requests, three Flows that perform face, fingerprint, and iris scans, and one Flow that performs password authentication.
 
 ```text
-BiometricAuthenticateFeature
+AuthenticateFeature
 ├── BiometricAuthenticateFlow   authenticates biometrically
 ├── FacialScanFlow              authenticates by face
 ├── FingerprintScanFlow         authenticates by fingerprint
-└── IrisScanFlow                authenticates by iris
+├── IrisScanFlow                authenticates by iris
+└── PasswordAuthenticateFlow    authenticates by password
 ```
 
 ### How the Flow Works
