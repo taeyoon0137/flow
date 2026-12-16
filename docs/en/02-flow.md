@@ -26,7 +26,7 @@ In the [biometric authentication example](06-example.md#61-biometric-authenticat
 
 **[FLOW-6]** An Outcome is either a Completion or a Failure. A Completion means that the Flow achieved its purpose and carries the value specified in the Contract. A Failure means that the Flow did not achieve its purpose.
 
-**[FLOW-7]** A Failure carries a code that identifies the kind of Failure. The Contract declares the codes for Failures the Flow produces directly and the format of the value each code carries. The Contract omits Cancellation ([FLOW-8]), which is predefined for all Flows. It does not declare Failures propagated by Bubbling ([COMP-14]). Each Failure code has the same meaning and format throughout the application.
+**[FLOW-7]** A Failure carries a code that identifies the kind of Failure. The Contract declares the codes for Failures the Flow produces directly and the format of the value each code carries. The Contract omits Cancellation ([FLOW-8]) and Crash ([FLOW-20]), which are predefined for all Flows. It does not declare Failures propagated by Bubbling ([COMP-14]). Each Failure code has the same meaning and format throughout the application.
 
 When designing a caller, account for Failures that can reach it through Bubbling even if the invoked Flow's Contract does not list them. In the biometric example, the authentication Flow produces `Unavailable` directly if the device supports no authentication method. That is the only Failure code its Contract lists. If fingerprint authentication is locked, an invoked Flow produces `LockedOut`, and that Failure reaches the payment Flow.
 
@@ -35,6 +35,10 @@ The payment Flow can register a Handler that starts password authentication when
 **[FLOW-8]** Cancellation is a predefined Failure common to all Flows. Any Flow may produce a Cancellation without declaring it in its Contract.
 
 Cancellation means that work on the task stopped. It does not imply that the purpose was impossible to achieve. A typical example is a user leaving the Flow by navigating back. The code for Cancellation is predefined, and all the usual rules for Failures apply ([Chapter 5](05-composition.md)).
+
+**[FLOW-20]** A Crash is a predefined Failure common to all Flows. When an unexpected error keeps a Flow Execution from proceeding, that execution is considered to have produced a Crash. Any Flow may produce a Crash without declaring it in its Contract.
+
+A Crash stands for a problem the design did not anticipate. A typical example is a defect in the implementation that stops a Flow partway. All the usual rules for Failures apply to a Crash as well. A Flow Execution that produces a Crash releases all its Actions, so the user is not left on a screen that has stopped working ([FLOW-13]). An unhandled Crash from an invoked Flow bubbles ([COMP-14]). The parent in the Execution Tree receives a Crash from a Successor Flow. If no Handler matches, [COMP-7] applies.
 
 ## 2.4 Feature
 

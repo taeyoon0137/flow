@@ -24,6 +24,7 @@ This glossary is the source of the terms. Each row corresponds to the row in the
 | **Completion** | An Outcome indicating that the Flow achieved its purpose. |
 | **Failure** | An Outcome indicating that the Flow did not achieve its purpose. A Failure carries a code identifying its kind. A Flow Execution that produces a Failure releases all its Actions. |
 | **Cancellation** | A predefined Failure common to all Flows. It indicates that the attempt to carry out the Flow was abandoned. |
+| **Crash** | A predefined Failure common to all Flows. It indicates that an unexpected error kept the Flow from proceeding. |
 | **Flow Execution** | The unit of execution created each time a Flow is invoked or started by a Handoff. |
 | **Live** | The state of an Action or Flow Execution in which something can still happen. |
 | **Termination** | The state of a Flow Execution with no Live Actions and no received Outcome left to process. The ApplicationFlow is an exception. Its execution stays Live even with no Live Actions. A Flow has no "terminate" operation. |
