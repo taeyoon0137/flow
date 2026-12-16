@@ -66,7 +66,7 @@ Each column compares how the approaches address one question. For example, a use
 | User Flow | Not applicable (a design deliverable) | Only what the user sees | Not specified | Usually not covered | Not specified |
 | Use case | A purpose | Contains no screens | Input and output | Per the calling convention | One call |
 | Presenting a screen for a result | A screen | Not covered | The form of the result | Part of the result | Until the screen closes |
-| Flow-based design | A purpose | Included as Actions | Contract | An unhandled Failure from a Nested Invocation bubbles ([COMP-14]). Chained Invocation follows [COMP-7] | While a Live Action remains (except for ApplicationFlow, [FLOW-10]) |
+| Flow-based design | A purpose | Included as Actions | Contract | A Failure from an invoked Flow bubbles if no Handler matches ([COMP-14]). Failures from a Successor Flow follow [COMP-7] | While a Live Action remains (except for ApplicationFlow, [FLOW-10]) |
 
 In the [biometric authentication example](06-example.md#61-biometric-authentication), the payment code supplies a reason and proceeds with the payment when it receives the credential promised by the Contract. If the user goes back during the fingerprint scan, the same call site handles Cancellation and keeps the payment confirmation screen in place. The Contract and the application-wide Failure codes give the caller enough information to handle both cases. The authentication Flows choose the method supported by the device and manage the screens involved.
 

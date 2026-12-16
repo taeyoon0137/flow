@@ -2,7 +2,7 @@
 
 ## 3.1 Flow 실행과 Action
 
-**[FLOW-9]** Flow를 호출할 때마다 Flow 실행이 하나 생긴다. 같은 Flow를 여러 번 호출해도 각 호출에서 생긴 Flow 실행은 서로 다르다.
+**[FLOW-9]** Flow를 호출할 때마다 Flow 실행이 하나 생긴다. 같은 Flow를 여러 번 호출해도 각 호출에서 생긴 Flow 실행은 서로 다르다. 인계로 후속 Flow를 시작할 때도 Flow 실행이 하나 생긴다.
 
 **[ACT-1]** Action은 Flow 안에서 일어나는 개별 동작이다. 모든 Action은 정확히 하나의 Flow 실행에 속한다.
 
@@ -16,9 +16,9 @@
 | --- | --- | --- |
 | View Action | 사용자 | Screen(Page), Sheet, Dialog |
 | System Action | 애플리케이션 바깥의 시스템 | Networking(서버와의 통신), Local(기기의 저장소·하드웨어 등 로컬 자원), External(다른 애플리케이션, 외부 페이지) |
-| Flow 호출 | 다른 Flow | 하위 호출, 후속 호출 |
+| Flow 호출 | 다른 Flow | — |
 
-View Action은 사용자에게 내용을 보여 주고 입력을 받는다. System Action은 서버나 기기, 다른 애플리케이션과 상호작용한다. 다른 Flow를 실행하는 Action이 Flow 호출이다. 하위 호출은 대상의 결과를 받을 때 쓰고, 후속 호출은 다음 Flow로 이어 갈 때 쓴다([5.1절](05-composition.md#51-하위-호출과-후속-호출)).
+View Action은 사용자에게 내용을 보여 주고 입력을 받는다. System Action은 서버나 기기, 다른 애플리케이션과 상호작용한다. Flow 호출은 다른 Flow를 실행하고 그 결과를 받는 Action이다. 다음 Flow를 시작하되 그 결과를 받지 않을 때는 인계를 쓴다. 인계는 Action이 아니다([5.1절](05-composition.md#51-호출과-인계)).
 
 **[ACT-4]** Flow 호출은 Action이다.
 
