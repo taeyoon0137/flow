@@ -28,7 +28,7 @@ commitlint.config.mts  커밋 메시지 규칙
 .husky/               Git 훅 (commit-msg)
 .agents/skills/       에이전트 스킬 (.claude/skills는 이 디렉터리의 심볼릭 링크)
 .github/workflows/    check, commitlint, release (개념서)
-                      packages (패키지)
+                      packages, packages-version, packages-publish (패키지)
 packages/core/        @taeyoon0137/flow-core: 라우터와 무관한 실행 의미론
 packages/react-navigation/
                       @taeyoon0137/flow-react-navigation: react-navigation 결합
@@ -113,8 +113,12 @@ pnpm check            # 문서 정합성 검사
 - 브랜치: `main`(배포본), `develop`(작업 기준), 보조 브랜치 `add/<feature-name>` 또는 `update/<feature-name>`.
 - 보조 브랜치는 `develop`에서 분기하고, **`develop`을 대상으로 PR**을 올려 **squash**로 머지한다. 머지된 브랜치는 자동 삭제된다. (`gh pr create --base develop`)
 - `main`과 `develop`에는 직접 커밋·푸시하지 않는다. `main`을 대상으로 PR을 올리지 않는다.
-- 배포는 `Release` 워크플로(수동 실행)가 한다. `develop`의 현재 커밋으로 `main`을 fast-forward하고 `vX.Y.Z` 태그와 GitHub Release를 만든다. 배포용 커밋은 만들지 않으므로 `main`은 항상 `develop` 이력의 한 지점이다.
-- 버전: 정의·규칙이 호환되지 않게 바뀌면 major, 개념·규칙이 추가되면 minor, 표현·오탈자·번역 수정이면 patch.
+- 개념서 배포는 `Release` 워크플로(수동 실행)가 한다. `develop`의 현재 커밋으로 `main`을 fast-forward하고 `vX.Y.Z` 태그와 GitHub Release를 만든다. 개념서 배포는 배포용 커밋을 만들지 않으므로 `main`은 항상 `develop` 이력의 한 지점이다.
+- 개념서 버전: 정의·규칙이 호환되지 않게 바뀌면 major, 개념·규칙이 추가되면 minor, 표현·오탈자·번역 수정이면 patch.
+- 패키지 배포는 개념서 배포와 따로 한다. 버전 커밋을 만드는 것은 패키지뿐이며, 이 커밋도 `develop` 대상 PR로만 들어간다.
+  1. changeset이 `develop`에 들어가면 `Packages: Version` 워크플로가 버전 PR(`chore(packages): version example implementations`)을 열거나 갱신한다. 이 PR이 `package.json` 버전과 `CHANGELOG.md`를 고친다.
+  2. 버전 PR을 다른 PR처럼 검토하고 squash로 머지한다.
+  3. `Packages: Publish` 워크플로(수동 실행)가 `develop`의 현재 커밋을 빌드·검사한 뒤 npm에 배포하고 `<패키지 이름>@<버전>` 태그(예: `@taeyoon0137/flow-core@0.1.0`)를 붙인다. 이 태그는 개념서의 `vX.Y.Z` 태그와 겹치지 않는다. 처리하지 않은 changeset이 남아 있으면 배포하지 않고 버전 PR을 갱신한다.
 - 커밋 메시지는 **영어로** 쓴다. 형식은 [Conventional Commits](https://www.conventionalcommits.org/)를 따른다(`docs: ...`, `feat: ...`, `fix: ...`, `ci: ...` 등). 개념서 본문의 변경은 `docs`를 쓴다.
 - PR 제목과 본문은 squash 커밋 메시지가 되므로 같은 규칙을 따른다.
 - commitlint가 로컬 커밋(Husky의 `commit-msg` 훅)과 CI에서 이를 검사한다. 클론한 뒤 저장소 루트에서 `mise trust`, `mise install`, `mise exec -- husky`를 차례로 실행하면 훅이 켜진다.
