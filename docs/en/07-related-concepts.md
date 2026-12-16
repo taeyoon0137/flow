@@ -6,9 +6,9 @@ Several approaches can separate a request for biometric authentication from the 
 
 In the Coordinator pattern [1][2], a screen simply tells its Coordinator what happened. The Coordinator is a separate object responsible for navigation, including presenting the next screen. A Coordinator can have child Coordinators, forming a hierarchy.
 
-In both designs, a screen need not know the sequence it belongs to, and the units that organize that sequence form a hierarchy. A Coordinator manages screen transitions. A Flow serves one purpose and treats all the operations involved as Actions, whether they present a screen, communicate with a system, navigate outside the application, or invoke another Flow.
+In Khanlou's example, a parent Coordinator receives notifications of success and cancellation and removes the child Coordinator [1]. A Coordinator may also save data or send requests to a server [2]. Both designs let screens leave decisions about what happens next to another component.
 
-The distinction becomes apparent when there is a result to report. The Coordinator pattern leaves open how a Coordinator returns a result to its parent, how failures propagate, and what determines a Coordinator's lifetime. The caller of a Flow depends only on its Contract and the shared application-wide Failure codes. The Contract specifies the form of input and Outcomes, and the composition rules describe how Bubbling works. Rule [FLOW-10] specifies how Live Actions determine a Flow Execution's lifetime, including the exception for ApplicationFlow.
+Flow-based design defines common rules for Outcome delivery and execution lifetime. For example, an execution can produce another Completion if the user can still return to one of its screens ([FLOW-10], [FLOW-12]). How an unhandled Failure travels depends on whether an Invocation or a Handoff started the execution ([COMP-14], [COMP-7]).
 
 ## 7.2 State Machines and Statecharts
 
@@ -26,7 +26,7 @@ A navigation graph declares screens as nodes and the transitions between them as
 
 Nested graphs and Flows can both group several screens under a single entry point. In a navigation graph, the caller specifies a destination. Receiving a result from that destination requires a mechanism separate from the graph structure.
 
-The caller of a Flow specifies a purpose. The Flow's Actions can include operations beyond the screen. For example, a caller requesting biometric authentication can receive the Outcome of the invocation without knowing how the device was checked or which screen appeared.
+The caller of a Flow specifies a purpose. The Flow's Actions can include operations beyond the screen. For example, a caller requesting biometric authentication can receive the Outcome of the Invocation without knowing how the device was checked or which screen appeared.
 
 ## 7.4 User Flows in User Experience Design
 
@@ -52,7 +52,7 @@ Several platforms let a caller present a screen and receive a result when it clo
 
 The choice of target matters when the screens change. If the call targets a screen, splitting it into several screens or replacing it with a screenless operation changes the call site. When the call specifies a purpose such as biometric authentication, those changes stay within the Flow as long as its Contract holds ([FLOW-3]).
 
-The two approaches also differ in when the caller receives a result. A screen returns a result once, when it closes. A Flow can leave a screen in place after producing a Completion. If the user returns to that screen and continues, the caller can receive another Outcome from the same invocation ([COMP-2]).
+The two approaches also differ in when the caller receives a result. A screen returns a result once, when it closes. A Flow can leave a screen in place after producing a Completion. If the user returns to that screen and continues, the caller can receive another Outcome from the same Invocation ([COMP-2]).
 
 ## 7.7 Summary
 
@@ -60,7 +60,7 @@ Each column compares how the approaches address one question. For example, a use
 
 | Concept | What the caller invokes | Operations beyond screens | Agreement with the caller | Failure propagation | Lifetime |
 | --- | --- | --- | --- | --- | --- |
-| Coordinator pattern | Coordination of screen transitions | Not specified | Not specified | Not specified | Not specified |
+| Coordinator pattern | An object that coordinates a task | Can include storage and networking | Implementation-specific | Implementation-specific | Implementation-specific |
 | State machine | Not applicable | Can be expressed | Not specified | Expressed as transitions | Expressed as states |
 | Navigation graph | A destination | Not covered | A separate mechanism | Not specified | The screen stack |
 | User Flow | Not applicable (a design deliverable) | Only what the user sees | Not specified | Usually not covered | Not specified |

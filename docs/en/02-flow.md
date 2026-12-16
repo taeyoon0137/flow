@@ -6,7 +6,7 @@ This design organizes application functionality around Flows.
 
 **[FLOW-1]** A Flow is the smallest unit of functionality an application can perform. Each Flow serves one purpose.
 
-A Flow consists of several Actions. Presenting a screen or sending a request to a server does not achieve a purpose on its own. Each Action is an individual operation that contributes to the functionality of the Flow ([Chapter 3](03-action.md)).
+For example, a Flow for writing a note can serve its purpose with a single screen. The Flow defines the task of composing and returning a note and the Contract for that task. Displaying the screen and accepting input is a View Action ([Chapter 3](03-action.md)).
 
 ## 2.2 Contract
 
