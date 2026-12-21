@@ -90,7 +90,7 @@ export default SessionCheckFlow;
 
 The ApplicationFlow is not a separate kind: it is the definition passed to `runtime.start(ApplicationFlow)` ([FLOW-18]). Its execution starts without input, stays Live even with no Live Actions, and ends the application when it emits a Failure it does not handle ([FLOW-10], [FLOW-19], [COMP-15]).
 
-Use `execution.prepare(EditorFlow, { onCompleted: showEntry }).start()` for a Flow without input. Pass input directly to `start(input, overrides)`. Each call checks its own handlers before the defaults. A named handler such as `onFailed: { LockedOut: showTimeout }` receives the payload. Use `Failure` as the last key to receive any remaining failure instance. For classes that only bubble from descendants, use an ordered array of class handlers. Only the first match runs.
+Use `execution.prepare(EditorFlow, { onCompleted: showEntry }).start()` for a Flow without input. Pass input directly to `start(input, overrides)`. Each call checks its own handlers before the defaults. A named handler such as `onFailed: { LockedOut: showTimeout }` receives the payload. Use `Failure` as the last key to receive any remaining failure instance. Spread `...LockedOut.handle(showTimeout)` into the same object to match a failure that bubbles from a descendant. Only the first match runs.
 
 An error thrown by an entry point or a Handler, and a rejected promise, becomes a `Failure.Crashed` of that execution ([FLOW-20]). The caller handles it like a failure in the entry point.
 

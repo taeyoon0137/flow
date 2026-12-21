@@ -6,7 +6,7 @@
  */
 
 import type { AnyFlow, HandlerResult } from "@/classes/Execution";
-import type { Failure, FailureHandler } from "@/classes/Failures";
+import type { Failure, FailureHandler, FailureRegistration } from "@/classes/Failures";
 import type { CompletedOf, FlowDefinition, InputOf } from "@/types";
 
 /**
@@ -142,9 +142,9 @@ export interface InvocationOptions<Target extends FlowDefinition> {
   /**
    * ### onFailed
    *
-   * The first matching class wins. Use a class list for failures that only bubble from descendants.
+   * The first matching class wins. Spread class handlers for failures that bubble from descendants.
    */
-  readonly onFailed?: readonly FailureHandler[] | NamedHandlers<DeclaredFailures<Target>>;
+  readonly onFailed?: NamedHandlers<DeclaredFailures<Target>> & FailureRegistration;
 }
 
 /**

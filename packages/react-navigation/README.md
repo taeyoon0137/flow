@@ -715,7 +715,7 @@ export * from "./UploadRejected";
 export * from "./LockedOut";
 ```
 
-`failures`에 선언한 이름을 내보낼 때는 `fail.UploadRejected({ reason })`로, 받을 때는 `onFailed: { UploadRejected: ({ reason }) => showToast(reason) }`로 쓴다. 이름으로 지정한 처리기는 실패 값을 받는다. 예약된 이름 `Cancelled`와 `Crashed`는 취소와 장애를 처리한다([FLOW-8], [FLOW-20]). 모든 실패의 원본 인스턴스를 받는 예약 이름 `Failure`는 맨 뒤에 둔다. 하위 호출에서 전파되기만 하는 클래스를 구분하려면 아래처럼 클래스 처리기 배열을 쓴다.
+`failures`에 선언한 이름을 내보낼 때는 `fail.UploadRejected({ reason })`로, 받을 때는 `onFailed: { UploadRejected: ({ reason }) => showToast(reason) }`로 쓴다. 이름으로 지정한 처리기는 실패 값을 받는다. 예약된 이름 `Cancelled`와 `Crashed`는 취소와 장애를 처리한다([FLOW-8], [FLOW-20]). 모든 실패의 원본 인스턴스를 받는 예약 이름 `Failure`는 맨 뒤에 둔다. 하위 호출에서 전파된 실패는 같은 객체에 `...LockedOut.handle(showTimeout)`처럼 펼친다. 호출 대상에 실패를 다시 선언할 필요가 없다. 클래스와 그 하위 클래스를 검사하며 처리기는 실패 값을 받는다.
 
 ### 처리되지 않은 실패와 장애를 ApplicationFlow에서 받는다
 
@@ -723,7 +723,7 @@ export * from "./LockedOut";
 
 ```ts
 // src/features/ApplicationFeature/flows/ApplicationFlow/ApplicationFlow.ts
-import { createFlow, Failure } from "@taeyoon0137/flow-react-navigation";
+import { createFlow } from "@taeyoon0137/flow-react-navigation";
 
 import { SessionExpired } from "@/failures";
 import { ErrorFlow } from "../ErrorFlow";
@@ -732,18 +732,18 @@ import { MainFlow } from "../MainFlow";
 const ApplicationFlow = createFlow(({ prepare, restart }) => {
   prepare(MainFlow, {
     // Handle failures that reach this invocation, including Crashes.
-    onFailed: [
-      SessionExpired.handle(restart),
-      Failure.Crashed.handle(() => prepare(ErrorFlow).start({ code: "Unexpected" })),
-      Failure.handle((failure) => prepare(ErrorFlow).start({ code: failure.code })),
-    ],
+    onFailed: {
+      ...SessionExpired.handle(restart),
+      Crashed: () => prepare(ErrorFlow).start({ code: "Unexpected" }),
+      Failure: (failure) => prepare(ErrorFlow).start({ code: failure.code }),
+    },
   }).start();
 });
 
 export default ApplicationFlow;
 ```
 
-- 처리기는 배열 순서대로 검사하고, 처음 맞는 하나만 실행한다. `Failure.handle(...)`은 모든 실패에 맞으므로 맨 뒤에 둔다.
+- 객체에 등록한 순서대로 검사하고 처음 일치한 하나만 실행한다. `Failure`는 모든 실패에 일치하므로 맨 뒤에 둔다.
 - `restart()`는 앱을 처음부터 다시 시작한다. 지금 실행 중인 Flow를 모두 버리고, 컨테이너를 처음 상태로 되돌린 뒤, ApplicationFlow를 새로 실행한다([COMP-10]).
 - 여기서도 처리하지 않은 실패는 앱을 끝내고 `onApplicationTerminated`로 간다.
 
@@ -1289,9 +1289,9 @@ const PaymentConfirmScreen = ({ flow: paymentFlow, route }: PaymentConfirmScreen
   });
 
   const pay = () => biometricAuthenticateFlow.start({ reason }, {
-    onFailed: [
-      LockedOut.handle(() => passwordAuthenticateFlow.start({ reason })),
-    ],
+    onFailed: {
+      ...LockedOut.handle(() => passwordAuthenticateFlow.start({ reason })),
+    },
   });
 
   return <Button title="Pay" disabled={paymentFlow.state.busy} onPress={pay} />;
@@ -1311,10 +1311,10 @@ export default PaymentConfirmScreen;
 // src/features/ApplicationFeature/flows/ApplicationFlow/ApplicationFlow.ts
 const ApplicationFlow = createFlow(({ prepare, restart }) => {
   prepare(ApplicationInitFlow, {
-    onFailed: [
-      SessionExpired.handle(restart),
-      Failure.handle((failure) => prepare(ErrorBoundaryFlow).start(failure)),
-    ],
+    onFailed: {
+      ...SessionExpired.handle(restart),
+      Failure: (failure) => prepare(ErrorBoundaryFlow).start(failure),
+    },
   }).start();
 });
 

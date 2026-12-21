@@ -715,7 +715,7 @@ export * from "./UploadRejected";
 export * from "./LockedOut";
 ```
 
-The keys of `failures` determine both `fail.UploadRejected({ reason })` and `onFailed: { UploadRejected: ({ reason }) => showToast(reason) }`. Named handlers receive the payload. The reserved keys `Cancelled` and `Crashed` handle cancellation and unexpected errors ([FLOW-8], [FLOW-20]). The reserved key `Failure` accepts the original instance of any failure. Put it last. To match a class that only bubbles from a descendant, use an ordered list of class handlers as shown below.
+The keys of `failures` determine both `fail.UploadRejected({ reason })` and `onFailed: { UploadRejected: ({ reason }) => showToast(reason) }`. Named handlers receive the payload. The reserved keys `Cancelled` and `Crashed` handle cancellation and unexpected errors ([FLOW-8], [FLOW-20]). The reserved key `Failure` accepts the original instance of any failure. Put it last. Spread `...LockedOut.handle(showTimeout)` into the same object for failures that bubble from descendants. This matches the class and its subclasses and delivers the payload without redeclaring the failure on the target.
 
 ### Catch unhandled Failures and Crashes in the ApplicationFlow
 
@@ -723,7 +723,7 @@ An invoked Flow's Failures and Crashes bubble up when no handler exists ([COMP-1
 
 ```ts
 // src/features/ApplicationFeature/flows/ApplicationFlow/ApplicationFlow.ts
-import { createFlow, Failure } from "@taeyoon0137/flow-react-navigation";
+import { createFlow } from "@taeyoon0137/flow-react-navigation";
 
 import { SessionExpired } from "@/failures";
 import { ErrorFlow } from "../ErrorFlow";
@@ -732,18 +732,18 @@ import { MainFlow } from "../MainFlow";
 const ApplicationFlow = createFlow(({ prepare, restart }) => {
   prepare(MainFlow, {
     // Handle failures that reach this invocation, including Crashes.
-    onFailed: [
-      SessionExpired.handle(restart),
-      Failure.Crashed.handle(() => prepare(ErrorFlow).start({ code: "Unexpected" })),
-      Failure.handle((failure) => prepare(ErrorFlow).start({ code: failure.code })),
-    ],
+    onFailed: {
+      ...SessionExpired.handle(restart),
+      Crashed: () => prepare(ErrorFlow).start({ code: "Unexpected" }),
+      Failure: (failure) => prepare(ErrorFlow).start({ code: failure.code }),
+    },
   }).start();
 });
 
 export default ApplicationFlow;
 ```
 
-- Handlers are checked in array order, and only the first match runs. `Failure.handle(...)` matches every Failure, so put it last.
+- Handlers run in registration order until the first match. Put `Failure` last because it matches every failure.
 - `restart()` restarts the app from the beginning. It discards every running Flow, returns the container to its initial state, and runs the ApplicationFlow again ([COMP-10]).
 - A Failure not handled here also ends the app and goes to `onApplicationTerminated`.
 
@@ -1289,9 +1289,9 @@ const PaymentConfirmScreen = ({ flow: paymentFlow, route }: PaymentConfirmScreen
   });
 
   const pay = () => biometricAuthenticateFlow.start({ reason }, {
-    onFailed: [
-      LockedOut.handle(() => passwordAuthenticateFlow.start({ reason })),
-    ],
+    onFailed: {
+      ...LockedOut.handle(() => passwordAuthenticateFlow.start({ reason })),
+    },
   });
 
   return <Button title="Pay" disabled={paymentFlow.state.busy} onPress={pay} />;
@@ -1311,10 +1311,10 @@ export default PaymentConfirmScreen;
 // src/features/ApplicationFeature/flows/ApplicationFlow/ApplicationFlow.ts
 const ApplicationFlow = createFlow(({ prepare, restart }) => {
   prepare(ApplicationInitFlow, {
-    onFailed: [
-      SessionExpired.handle(restart),
-      Failure.handle((failure) => prepare(ErrorBoundaryFlow).start(failure)),
-    ],
+    onFailed: {
+      ...SessionExpired.handle(restart),
+      Failure: (failure) => prepare(ErrorBoundaryFlow).start(failure),
+    },
   }).start();
 });
 

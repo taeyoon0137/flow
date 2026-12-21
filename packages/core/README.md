@@ -90,7 +90,7 @@ export default SessionCheckFlow;
 
 ApplicationFlow는 따로 있는 종류가 아니다. `runtime.start(ApplicationFlow)`로 넘긴 정의가 ApplicationFlow다([FLOW-18]). 그 실행은 입력 없이 시작하고, 활성인 Action이 없어도 활성을 유지하며, 처리하지 않은 실패를 내면 애플리케이션이 끝난다([FLOW-10], [FLOW-19], [COMP-15]).
 
-입력 없이 호출할 때는 `execution.prepare(EditorFlow, { onCompleted: showEntry }).start()`처럼 쓴다. 입력은 `start(input, overrides)`의 첫 인자로 전달한다. 호출별 처리기를 먼저 검사한 뒤 기본 처리기를 확인한다. `onFailed: { LockedOut: showTimeout }`처럼 선언한 이름으로 등록하면 실패 값을 받는다. 마지막 키로 `Failure`를 두면 나머지 실패의 인스턴스를 받는다. 하위 호출에서 전파되기만 하는 클래스는 클래스 처리기 배열로 지정할 수 있다. 처음 일치한 하나만 실행한다.
+입력 없이 호출할 때는 `execution.prepare(EditorFlow, { onCompleted: showEntry }).start()`처럼 쓴다. 입력은 `start(input, overrides)`의 첫 인자로 전달한다. 호출별 처리기를 먼저 검사한 뒤 기본 처리기를 확인한다. `onFailed: { LockedOut: showTimeout }`처럼 선언한 이름으로 등록하면 실패 값을 받는다. 마지막 키로 `Failure`를 두면 나머지 실패의 인스턴스를 받는다. 하위 호출에서 전파된 실패는 같은 객체에 `...LockedOut.handle(showTimeout)`을 펼쳐 클래스별로 처리한다. 처음 일치한 하나만 실행한다.
 
 진입점이나 처리기가 던진 오류와 거부된 Promise는 그 실행의 `Failure.Crashed`가 된다([FLOW-20]). 호출자는 진입점이 실패한 경우와 같은 처리기로 받는다.
 

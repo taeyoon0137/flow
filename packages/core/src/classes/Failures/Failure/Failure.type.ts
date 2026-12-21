@@ -72,6 +72,14 @@ export interface FailureHandler {
 }
 
 /**
+ * ### FailureRegistration
+ *
+ * A class-specific entry spread into onFailed. String keys preserve its position
+ * among named handlers, whereas symbols would always be enumerated last ([COMP-3]).
+ */
+export type FailureRegistration = Readonly<Record<`@failure/${number}`, FailureHandler>>;
+
+/**
  * ### FailureOf
  *
  * The failures a failure class produces: its instances.
