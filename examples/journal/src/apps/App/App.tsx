@@ -9,7 +9,7 @@ import { createFlowNavigation } from "@taeyoon0137/flow-react-navigation";
 
 import { AppStack } from "../AppStack";
 
-import { ApplicationFlow } from "@/features/ApplicationFeature";
+import { ApplicationFlow, handleLink } from "@/features/ApplicationFeature";
 
 const Navigation = createFlowNavigation(AppStack);
 
@@ -23,7 +23,7 @@ const Navigation = createFlowNavigation(AppStack);
 const App = () => (
   <Navigation
     application={ApplicationFlow}
-    onLink={ApplicationFlow.handleLink}
+    onLink={handleLink}
     onError={(error, { flow }) => console.error(flow, error)}
   />
 );

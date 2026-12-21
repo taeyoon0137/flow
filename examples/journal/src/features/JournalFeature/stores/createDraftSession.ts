@@ -17,11 +17,10 @@ import type { Notebook } from "./notebook.type";
  * Keeps one editor's last successful draft. The write queue checks both that draft and the
  * original text immediately before each write, so another editor cannot overwrite either.
  *
- * @param signal - Ends queued work when the owning execution is released.
  * @param original - The text the user chose to edit, omitted for a new page.
  * @returns The restore, autosave and submission operations for this editor.
  */
-export function createDraftSession(signal: AbortSignal, original?: Entry) {
+export function createDraftSession(original?: Entry) {
   const id = original?.id ?? newDraftKey;
   let snapshot: Draft | undefined;
   let finished = false;
@@ -47,7 +46,7 @@ export function createDraftSession(signal: AbortSignal, original?: Entry) {
    * @returns Whether this session can still change the draft and original entry.
    */
   const current = (notebook: Notebook) => {
-    if (signal.aborted || finished || getDraft(id) !== snapshot) return false;
+    if (finished || getDraft(id) !== snapshot) return false;
     if (!original) return true;
     const entry = notebook.entries.find((item) => item.id === id);
     return entry?.title === original.title && entry.body === original.body;
@@ -112,9 +111,30 @@ export function createDraftSession(signal: AbortSignal, original?: Entry) {
     return saved;
   };
 
+  /**
+   * ### submit
+   *
+   * Reports every outcome as a value so each editor handles conflicts and failed writes alike.
+   *
+   * @param draft - The finished page.
+   * @returns The saved entry or a conflict or retry hint for the editor.
+   */
+  const submit = async (draft: Draft) => {
+    const result = await save(draft).catch(() => "retry" as const);
+    return result ?? ("conflict" as const);
+  };
+
   return {
+    /**
+     * ### close
+     *
+     * Rejects writes still waiting behind another editor in the storage queue.
+     */
+    close() {
+      finished = true;
+    },
     restore,
-    save,
+    submit,
     draft: {
       write,
       /**

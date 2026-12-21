@@ -5,21 +5,12 @@
  * LICENSE file in the root directory of this source tree.
  */
 
+import type { FlowContextOf } from "@taeyoon0137/flow-react-navigation";
 import type * as flows from "./flows";
 
 /**
- * ### ApplicationFlows
+ * ### ApplicationContext
  *
- * Derives the application entry points from the same exports passed to Feature.from.
+ * The root execution shared by startup, retry and native link handling.
  */
-type ApplicationFlows = typeof flows;
-
-// Module augmentation
-declare module "@taeyoon0137/flow-react-navigation" {
-  /**
-   * ### FlowList
-   *
-   * Registers this Feature's Flow names for screen props.
-   */
-  interface FlowList extends ApplicationFlows {}
-}
+export type ApplicationContext = FlowContextOf<typeof flows.ApplicationFlow>;

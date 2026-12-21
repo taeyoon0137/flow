@@ -5,17 +5,13 @@
  * LICENSE file in the root directory of this source tree.
  */
 
-import { Flow } from "@taeyoon0137/flow-react-navigation";
-
-import { ignoreCancellation } from "@/utils";
+import { createFlow } from "@taeyoon0137/flow-react-navigation";
 
 import * as screens from "./screens";
 
-import { EditFlow } from "../EditFlow";
+import { loadEntries } from "@/features/JournalFeature/stores";
 
-import { loadEntries, removeEntry, toggleBookmark } from "@/features/JournalFeature/stores";
-
-import type { Entry } from "@/features/JournalFeature";
+import type { EditFlow } from "../EditFlow";
 import type { ReadFlowInput } from "./ReadFlow.type";
 
 /**
@@ -28,71 +24,20 @@ import type { ReadFlowInput } from "./ReadFlow.type";
  *
  * @see {@link EditFlow} to edit an entry the caller already has.
  */
-class ReadFlow extends Flow<ReadFlowInput> {
+const ReadFlow = createFlow<{ input: ReadFlowInput }>()(
+  { screens },
   /**
-   * ### screens
-   *
-   * Screens that receive this execution through their props.
-   */
-  static readonly screens = screens;
-
-  /**
-   * ### run
+   * ### entry
    *
    * Opens the requested entry, including a missing-entry state for stale links.
    *
-   * @returns A promise that settles after restoration and the navigation request, or cancellation.
+   * @param context - The navigation and the input of this execution.
+   * @returns A promise that settles after restoration and the navigation request.
    */
-  protected async run() {
+  async ({ navigation, input }) => {
     await loadEntries();
-    if (this.signal.aborted) return;
-    this.navigation.push("Entry", { id: this.input.id });
-  }
-
-  /**
-   * ### edit
-   *
-   * Returns to this reader after saving or discarding a change.
-   *
-   * @param entry - The saved version from which to start editing.
-   */
-  readonly edit = this.action((_, entry: Entry) => {
-    this.invoke(EditFlow, { input: entry, onFailed: [ignoreCancellation] });
-  });
-
-  /**
-   * ### toggleBookmark
-   *
-   * Keeps an in-flight bookmark change attached to this reader ([ACT-6]).
-   *
-   * @param id - The entry displayed by the current route.
-   * @returns A retry hint if the storage write fails.
-   */
-  readonly toggleBookmark = this.action(async (signal, id: Entry["id"]) => {
-    try {
-      await toggleBookmark(id);
-    } catch {
-      if (!signal.aborted) return "retry" as const;
-    }
-  });
-
-  /**
-   * ### remove
-   *
-   * Returns to the journal only after the user-confirmed deletion succeeds.
-   *
-   * @param id - ID of the entry the user confirmed. A reused route can differ from the original input.
-   * @returns A promise yielding `"retry"` if removal fails. Ignored events return undefined.
-   */
-  readonly remove = this.action(async (signal, id: Entry["id"]) => {
-    try {
-      await removeEntry(id);
-    } catch {
-      if (!signal.aborted) return "retry" as const;
-      return;
-    }
-    if (!signal.aborted) this.complete(undefined, { release: true });
-  });
-}
+    navigation.push("Entry", { id: input.id });
+  },
+);
 
 export default ReadFlow;

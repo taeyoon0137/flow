@@ -8,8 +8,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Alert, AppState } from "react-native";
 
-import { useNavigation } from "@react-navigation/native";
-import { usePreventRemove } from "@taeyoon0137/flow-react-navigation";
+import { useNavigation, usePreventRemove } from "@react-navigation/native";
 
 import { useDraft } from "@/features/JournalFeature/hooks";
 import { formatDate } from "@/features/JournalFeature/utils";

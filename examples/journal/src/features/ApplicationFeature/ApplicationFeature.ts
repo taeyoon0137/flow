@@ -5,7 +5,7 @@
  * LICENSE file in the root directory of this source tree.
  */
 
-import { Feature } from "@taeyoon0137/flow-react-navigation";
+import { createFeature } from "@taeyoon0137/flow-react-navigation";
 
 import * as flows from "./flows";
 import * as screens from "./screens";
@@ -15,6 +15,6 @@ import * as screens from "./screens";
  *
  * The public application entry point ([FLOW-18]).
  */
-const ApplicationFeature = Feature.from(flows, screens);
+const ApplicationFeature = createFeature({ flows, screens });
 
 export default ApplicationFeature;

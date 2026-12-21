@@ -11,20 +11,3 @@
  * The launch screen waits for local storage and takes no route input.
  */
 export type LaunchScreenParams = undefined;
-
-// Module augmentation
-declare module "@taeyoon0137/flow-react-navigation" {
-  /**
-   * ### ScreenParams
-   *
-   * The navigator opens this route before the first Flow runs.
-   */
-  interface ScreenParams {
-    /**
-     * ### Launch
-     *
-     * Parameters for the route exported as Launch.
-     */
-    Launch: LaunchScreenParams;
-  }
-}

@@ -7,5 +7,6 @@
 
 export { default as ApplicationFeature } from "./ApplicationFeature";
 export * from "./flows";
+export { handleLink } from "./utils";
 
 export type * from "./ApplicationFeature.type";

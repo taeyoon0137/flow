@@ -7,6 +7,7 @@
 
 import { Editor } from "@/features/JournalFeature/components";
 
+import type { Draft } from "@/features/JournalFeature";
 import type { ComposeScreenProps } from "./ComposeScreen.type";
 
 /**
@@ -18,9 +19,23 @@ import type { ComposeScreenProps } from "./ComposeScreen.type";
  * @returns A draft form bound to the current composition.
  */
 const ComposeScreen = ({ flow: composeFlow }: ComposeScreenProps) => {
-  return (
-    <Editor initialDraft={composeFlow.draft.value} onDraftChange={composeFlow.draft.write} onSave={composeFlow.save} />
-  );
+  const { state, complete, handoff } = composeFlow;
+
+  /**
+   * ### handleSave
+   *
+   * Delivers the result only after storage commits the entry.
+   *
+   * @param draft - The text submitted by the editor.
+   * @returns A recovery hint if the draft should stay open.
+   */
+  const handleSave = async (draft: Draft) => {
+    const result = await state.submit(draft);
+    if (typeof result === "string") return result;
+    complete.release(result, handoff.ReadFlow({ id: result.id }));
+  };
+
+  return <Editor initialDraft={state.draft.value} onDraftChange={state.draft.write} onSave={handleSave} />;
 };
 
 ComposeScreen.options = { title: "새 기록", presentation: "modal" } as const;
