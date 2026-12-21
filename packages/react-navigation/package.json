@@ -1,6 +1,6 @@
 {
   "name": "@taeyoon0137/flow-react-navigation",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Example implementation of Flow-based design on react-navigation. For testing purposes only; fork it to use in production.",
   "license": "MIT",
   "type": "module",
