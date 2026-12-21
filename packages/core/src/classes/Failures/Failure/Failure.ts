@@ -52,6 +52,28 @@ abstract class Failure<Value = undefined> implements FailureInterface<Value> {
   declare static readonly Crashed: typeof Crashed;
 
   /**
+   * ### define
+   *
+   * Creates a failure kind with a stable diagnostic code ([FLOW-7]).
+   *
+   * @typeParam Code - Literal identifying the failure.
+   * @param code - The name retained in production builds.
+   * @returns A failure constructor that supports the usual typed handlers.
+   * @example
+   * const LockedOut = Failure.define("LockedOut")<{ retryAfterSeconds: number }>;
+   */
+  static define<const Code extends string>(code: Code) {
+    return class DefinedFailure<Payload = undefined> extends Failure<Payload> {
+      /**
+       * ### code
+       *
+       * The code shared by instances of this failure kind.
+       */
+      readonly code = code;
+    };
+  }
+
+  /**
    * ### handle
    *
    * Pairs this failure class with a handler for it and its subclasses ([COMP-3]).
