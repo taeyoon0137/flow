@@ -6,7 +6,7 @@
  */
 
 import { FlowContractError } from "@/classes/Errors";
-import { Failure } from "@/classes/Failures";
+import { Failure, isFailureHandler } from "@/classes/Failures";
 
 import type { AnyFlow } from "@/classes/Execution";
 import type { FailureHandler } from "@/classes/Failures";
@@ -120,7 +120,9 @@ export function resolveFailures<Target extends FlowDefinition>(
   handlers: InvocationOptions<Target>["onFailed"],
 ): readonly FailureHandler[] {
   if (!handlers) return [];
-  if (Array.isArray(handlers)) return [...handlers];
+  if (typeof handlers !== "object" || Array.isArray(handlers)) {
+    throw new FlowContractError("Provide onFailed as an object.");
+  }
   const kinds: NonNullable<FlowDefinition["failures"]> = {
     ...target.failures,
     Failure,
@@ -129,6 +131,7 @@ export function resolveFailures<Target extends FlowDefinition>(
   };
   return Object.entries<unknown>(handlers).flatMap(([name, callback]): FailureHandler[] => {
     if (callback === undefined) return [];
+    if (isFailureHandler(callback)) return [callback];
     const type = Object.hasOwn(kinds, name) ? kinds[name] : undefined;
     if (!type || typeof callback !== "function") throw new FlowContractError(`Invalid failure handler "${name}".`);
     return [{ type, handle: (failure) => callback(type === Failure ? failure : failure.value) }];

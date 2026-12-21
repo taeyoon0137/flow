@@ -7,7 +7,38 @@
 
 import type { Cancelled } from "../Cancelled";
 import type { Crashed } from "../Crashed";
-import type { FailureArgs, FailureClass, FailureHandler, FailureInterface, FailureOf } from "./Failure.type";
+import type {
+  FailureArgs,
+  FailureClass,
+  FailureHandler,
+  FailureInterface,
+  FailureOf,
+  FailureRegistration,
+} from "./Failure.type";
+
+/**
+ * ### registrationId
+ *
+ * Two classes may share a diagnostic code. Each registration needs its own position ([COMP-3]).
+ */
+let registrationId = 0;
+
+/**
+ * ### registrations
+ *
+ * Recognize entries created by handle without reserving names in user contracts.
+ */
+const registrations = new WeakSet<object>();
+
+/**
+ * ### isFailureHandler
+ *
+ * @param entry - A value from the invocation's handler object.
+ * @returns Whether a failure class registered this entry.
+ */
+export function isFailureHandler(entry: unknown): entry is FailureHandler {
+  return typeof entry === "object" && entry !== null && registrations.has(entry);
+}
 
 /**
  * ### Failure
@@ -26,15 +57,11 @@ import type { FailureArgs, FailureClass, FailureHandler, FailureInterface, Failu
  * @typeParam Value - The format of the value the failure carries. `undefined`, the default, means
  *   it carries none.
  * @example
- * export class LockedOut extends Failure<{ retryAfterSeconds: number }> {
- *   readonly code = "LockedOut";
- * }
- * export class Unavailable extends Failure {
- *   readonly code = "Unavailable";
- * }
+ * const LockedOut = Failure.define("LockedOut")<{ retryAfterSeconds: number }>;
+ * const Unavailable = Failure.define("Unavailable");
  *
  * fail(new LockedOut({ retryAfterSeconds: 30 }));
- * onFailed: { LockedOut: ({ retryAfterSeconds }) => showTimeout(retryAfterSeconds) },
+ * onFailed: { LockedOut: ({retryAfterSeconds}) => showTimeout(retryAfterSeconds) },
  */
 abstract class Failure<Value = undefined> implements FailureInterface<Value> {
   /**
@@ -76,17 +103,26 @@ abstract class Failure<Value = undefined> implements FailureInterface<Value> {
   /**
    * ### handle
    *
-   * Pairs this failure class with a handler for it and its subclasses ([COMP-3]).
+   * Matches a propagated failure by class, including subclasses ([COMP-3], [COMP-14]).
    *
-   * @typeParam Kind - Inferred from the class before `.handle`.
+   * @typeParam Kind - Class whose payload the callback receives.
    * @param this - The failure class to match.
-   * @param handle - Receives the typed failure. A returned promise keeps the caller live.
-   * @returns An ordered entry for the invocation's onFailed list.
+   * @param receive - Handles the payload. A returned promise keeps the caller live.
+   * @returns An entry to spread into onFailed in matching order.
+   * @example
+   * onFailed: { ...LockedOut.handle(showTimeout), Cancelled: Failure.Cancelled.ignore }
    */
-  static handle<Kind extends FailureClass>(this: Kind, handle: (failure: FailureOf<Kind>) => void): FailureHandler {
-    // Flow checks instanceof before calling the handler ([COMP-3]).
-    // biome-ignore lint/complexity/noThisInStatic: the concrete subclass determines which failures match.
-    return { type: this, handle: handle as FailureHandler["handle"] };
+  static handle<Kind extends FailureClass>(
+    this: Kind,
+    receive: (value: FailureOf<Kind>["value"]) => void,
+  ): FailureRegistration {
+    const handler: FailureHandler = {
+      // biome-ignore lint/complexity/noThisInStatic: match the subclass, never its diagnostic code.
+      type: this,
+      handle: (failure) => receive((failure as FailureOf<Kind>).value),
+    };
+    registrations.add(Object.freeze(handler));
+    return { [`@failure/${++registrationId}`]: handler };
   }
 
   /**

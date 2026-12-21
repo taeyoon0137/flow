@@ -5,5 +5,5 @@
  * LICENSE file in the root directory of this source tree.
  */
 
-export { default as Failure } from "./Failure";
+export { default as Failure, isFailureHandler } from "./Failure";
 export * from "./Failure.type";
