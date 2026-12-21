@@ -8,6 +8,7 @@
 import { commit, getDraft, loadEntries, newDraftKey, withoutDraft } from "./notebook";
 
 import type { Draft, Entry } from "@/features/JournalFeature";
+import type { DraftWriteResult } from "./createDraftSession.type";
 import type { Notebook } from "./notebook.type";
 
 /**
@@ -58,17 +59,17 @@ export function createDraftSession(signal: AbortSignal, original?: Entry) {
    * Persists only user changes, never a draft published by another editor.
    *
    * @param draft - The text to resume, or null to discard this editor's draft.
-   * @returns False when a newer revision owns the draft.
+   * @returns True on success, otherwise a conflict or retry hint.
    */
-  const write = async (draft: Draft | null) => {
+  const write = async (draft: Draft | null): Promise<DraftWriteResult> => {
     const saved = await commit((notebook) => {
       if (!current(notebook)) return undefined;
       if (snapshot === (draft ?? undefined)) return notebook;
       const drafts = draft ? { ...notebook.drafts, [id]: draft } : withoutDraft(notebook.drafts, id);
       return { ...notebook, drafts };
-    });
-    if (saved) snapshot = draft ?? undefined;
-    return saved;
+    }).catch(() => "retry" as const);
+    if (saved === true) snapshot = draft ?? undefined;
+    return saved || "conflict";
   };
 
   /**

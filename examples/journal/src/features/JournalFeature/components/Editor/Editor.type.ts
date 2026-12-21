@@ -6,6 +6,7 @@
  */
 
 import type { Draft, Entry } from "@/features/JournalFeature";
+import type { DraftWriteResult } from "@/features/JournalFeature/stores";
 
 /**
  * ### EditorProps
@@ -33,9 +34,9 @@ export interface EditorProps {
    * Persists or discards unfinished text.
    *
    * @param draft - The local changes or null to discard them.
-   * @returns False if the stored version changed in another editor.
+   * @returns True on success or a recovery hint on failure.
    */
-  readonly onDraftChange: (draft: Draft | null) => Promise<boolean>;
+  readonly onDraftChange: (draft: Draft | null) => Promise<DraftWriteResult>;
 
   /**
    * ### onSave
