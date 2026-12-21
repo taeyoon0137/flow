@@ -8,3 +8,5 @@
 export * from "./createDraftSession";
 export * from "./entries";
 export { getDraft, getEntries, loadEntries, subscribe } from "./notebook";
+
+export type * from "./createDraftSession.type";

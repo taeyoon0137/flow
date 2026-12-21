@@ -54,21 +54,17 @@ function useJournalDraft({ entry, initialDraft, onDraftChange, onSave }: EditorP
      * ### flush
      *
      * Writes the latest text immediately when editing pauses or the app leaves the foreground.
+     *
+     * @returns A promise that settles after the write and any active status update.
      */
-    const flush = () => {
+    const flush = async () => {
       clearTimeout(pending.current);
       pending.current = undefined;
       const next = dirty ? draft : null;
-      onDraftChange(next).then(
-        (written) => {
-          if (!active) return;
-          if (written) setLastSaved(next ?? undefined);
-          setWriteFailed(!written);
-        },
-        () => {
-          if (active) setWriteFailed(true);
-        },
-      );
+      const written = await onDraftChange(next);
+      if (!active) return;
+      if (written === true) setLastSaved(next ?? undefined);
+      setWriteFailed(written !== true);
     };
     // Clearing a draft must follow any queued write even if the editor closes before the debounce expires.
     if (dirty) pending.current = setTimeout(flush, 350);
@@ -101,19 +97,22 @@ function useJournalDraft({ entry, initialDraft, onDraftChange, onSave }: EditorP
       busy.current = true;
       setLeaving(true);
       clearTimeout(pending.current);
-      try {
-        const written = await onDraftChange(keep ? draft : null);
-        if (keep && !written) {
-          Alert.alert(
-            "임시 저장할 수 없어요",
-            "다른 화면에서 기록이나 초안이 바뀌었어요. 필요한 내용을 복사한 뒤 닫아 주세요.",
-          );
-        } else {
-          navigation.dispatch(data.action);
-          return;
-        }
-      } catch {
+      const written = await onDraftChange(keep ? draft : null);
+      if (!navigation.isFocused()) {
+        busy.current = false;
+        setLeaving(false);
+        return;
+      }
+      if (written === "retry") {
         Alert.alert("임시 저장 상태를 바꾸지 못했어요", "글은 편집기에 그대로 남아 있어요.");
+      } else if (keep && written === "conflict") {
+        Alert.alert(
+          "임시 저장할 수 없어요",
+          "다른 화면에서 기록이나 초안이 바뀌었어요. 필요한 내용을 복사한 뒤 닫아 주세요.",
+        );
+      } else {
+        navigation.dispatch(data.action);
+        return;
       }
       busy.current = false;
       setLeaving(false);
@@ -145,7 +144,7 @@ function useJournalDraft({ entry, initialDraft, onDraftChange, onSave }: EditorP
     setSubmitting(true);
     try {
       const result = await onSave({ title: title.trim() || date, body: body.trim() });
-      if (!result) return;
+      if (!result || !navigation.isFocused()) return;
       if (result === "conflict") {
         Alert.alert(
           "기록이나 초안이 바뀌었어요",
@@ -158,7 +157,7 @@ function useJournalDraft({ entry, initialDraft, onDraftChange, onSave }: EditorP
       busy.current = false;
       setSubmitting(false);
     }
-  }, [ready, onSave, title, body, date]);
+  }, [ready, onSave, title, body, date, navigation]);
 
   const status = writeFailed
     ? "임시 저장 실패"
