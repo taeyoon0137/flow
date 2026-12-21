@@ -17,9 +17,16 @@ import type { CancelledInterface } from "./Cancelled.type";
  * counts as having emitted it ([FLOW-14]). Reach it as `Failure.Cancelled`.
  *
  * @example
- * onFailed: [Failure.Cancelled.handle(() => {})], // stay on the current screen
+ * onFailed: { Cancelled: Failure.Cancelled.ignore }, // stay on the current screen
  */
 class Cancelled extends Failure implements CancelledInterface {
+  /**
+   * ### ignore
+   *
+   * Handles only cancellation when leaving the caller in place is intentional ([COMP-14]).
+   */
+  static readonly ignore = () => {};
+
   /**
    * ### code
    *

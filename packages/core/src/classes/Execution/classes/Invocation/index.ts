@@ -5,4 +5,5 @@
  * LICENSE file in the root directory of this source tree.
  */
 
-export { default as Feature } from "./Feature";
+export { default as Invocation, resolveFailures } from "./Invocation";
+export * from "./Invocation.type";

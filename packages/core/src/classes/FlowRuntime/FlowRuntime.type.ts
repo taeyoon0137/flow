@@ -5,8 +5,9 @@
  * LICENSE file in the root directory of this source tree.
  */
 
+import type { ApplicationFlow } from "@/types";
+import type { AnyFlow } from "../Execution";
 import type { Failure } from "../Failures";
-import type { AnyFlow, ApplicationFlowClass } from "../Flow";
 
 /**
  * ### FlowRuntimeInterface
@@ -26,9 +27,9 @@ export interface FlowRuntimeInterface {
    *
    * Invokes the ApplicationFlow ([FLOW-18]).
    *
-   * @param application - The Flow class the application starts with.
+   * @param application - The Flow definition the application starts with.
    */
-  start(application: ApplicationFlowClass): void;
+  start(application: ApplicationFlow): void;
 
   /**
    * ### dispose
@@ -108,6 +109,15 @@ export interface FlowRuntimeOptions {
  * views ([ACT-7]):
  */
 export interface ViewHost {
+  /**
+   * ### onTerminate
+   *
+   * Releases execution-local resources once, after the children terminate ([ACT-10]).
+   *
+   * @param flow - The execution that ended, even if it owned no views.
+   */
+  onTerminate?(flow: AnyFlow): void;
+
   /**
    * ### releaseViews
    *

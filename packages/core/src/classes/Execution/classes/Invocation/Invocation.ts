@@ -5,8 +5,13 @@
  * LICENSE file in the root directory of this source tree.
  */
 
-import type { AnyFlow } from "@/classes/Flow";
-import type { InvocationHandlers, InvocationInterface } from "./Invocation.type";
+import { FlowContractError } from "@/classes/Errors";
+import { Failure } from "@/classes/Failures";
+
+import type { AnyFlow } from "@/classes/Execution";
+import type { FailureHandler } from "@/classes/Failures";
+import type { FlowDefinition } from "@/types";
+import type { InvocationHandlers, InvocationInterface, InvocationOptions } from "./Invocation.type";
 
 /**
  * ### Invocation
@@ -54,6 +59,8 @@ class Invocation implements InvocationInterface {
    * ### onRelease
    *
    * Lets the caller release its execution tree and settle after all handlers have run.
+   *
+   * @param invocation - The invocation being released.
    */
   private readonly onRelease: (invocation: Invocation) => void;
 
@@ -77,9 +84,9 @@ class Invocation implements InvocationInterface {
   /**
    * ### live
    *
-   * Live while any of its Flow instances is live ([ACT-6]).
+   * Live while any of its Flow Executions is live ([ACT-6]).
    *
-   * @returns `false` once released, or once every Flow instance of it has terminated.
+   * @returns `false` once released, or once every Flow Execution of it has terminated.
    */
   get live(): boolean {
     return !this.released && this.flows.size > 0;
@@ -88,13 +95,44 @@ class Invocation implements InvocationInterface {
   /**
    * ### release
    *
-   * Releases every Flow instance of the Flow Invocation ([ACT-7], [ACT-10]); the caller is judged afterwards.
+   * Releases every Flow Execution of the Flow Invocation ([ACT-7], [ACT-10]); the caller is judged afterwards.
    */
   readonly release = (): void => {
     if (this.released) return;
     this.released = true;
     this.onRelease(this);
   };
+}
+
+/**
+ * ### resolveFailures
+ *
+ * Resolve names against the actual definition, never against a minified class name ([COMP-3]).
+ *
+ * @typeParam Target - Definition whose failures are handled.
+ * @param target - Invocation target.
+ * @param handlers - Payload callbacks or explicit class handlers for propagated failures.
+ * @returns An ordered snapshot for this invocation.
+ * @throws FlowContractError if a callback has no corresponding failure.
+ */
+export function resolveFailures<Target extends FlowDefinition>(
+  target: Target,
+  handlers: InvocationOptions<Target>["onFailed"],
+): readonly FailureHandler[] {
+  if (!handlers) return [];
+  if (Array.isArray(handlers)) return [...handlers];
+  const kinds: NonNullable<FlowDefinition["failures"]> = {
+    ...target.failures,
+    Failure,
+    Cancelled: Failure.Cancelled,
+    Crashed: Failure.Crashed,
+  };
+  return Object.entries<unknown>(handlers).flatMap(([name, callback]): FailureHandler[] => {
+    if (callback === undefined) return [];
+    const type = Object.hasOwn(kinds, name) ? kinds[name] : undefined;
+    if (!type || typeof callback !== "function") throw new FlowContractError(`Invalid failure handler "${name}".`);
+    return [{ type, handle: (failure) => callback(type === Failure ? failure : failure.value) }];
+  });
 }
 
 export default Invocation;

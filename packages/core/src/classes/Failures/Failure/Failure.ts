@@ -33,8 +33,8 @@ import type { FailureArgs, FailureClass, FailureHandler, FailureInterface, Failu
  *   readonly code = "Unavailable";
  * }
  *
- * this.fail(new LockedOut({ retryAfterSeconds: 30 }));
- * onFailed: [LockedOut.handle((failure) => showTimeout(failure.value.retryAfterSeconds))],
+ * fail(new LockedOut({ retryAfterSeconds: 30 }));
+ * onFailed: { LockedOut: ({ retryAfterSeconds }) => showTimeout(retryAfterSeconds) },
  */
 abstract class Failure<Value = undefined> implements FailureInterface<Value> {
   /**
