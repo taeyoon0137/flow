@@ -5,34 +5,55 @@
  * LICENSE file in the root directory of this source tree.
  */
 
+import type { JSXElementConstructor } from "react";
+
 /**
  * ### ScreenParams
  *
- * Each screen's type file declares its exported route name here. Use undefined for
- * a route without params. A declaration alone does not register a component.
+ * Each screen with route inputs declares them once under its exported name.
+ * The screen barrel determines ownership independently of this declaration.
  *
  * @example
  * // Module augmentation
  * declare module "@taeyoon0137/flow-react-navigation" {
  *   interface ScreenParams {
- *     Compose: undefined;
- *     Entry: EntryScreenParams;
+ *     Entry: { id: string };
  *   }
  * }
  */
-// biome-ignore lint/suspicious/noEmptyInterface: Screen type files contribute their route declarations.
+// biome-ignore lint/suspicious/noEmptyInterface: screen type files supply route parameters.
 export interface ScreenParams {}
+
+/**
+ * ### FlowRouteParams
+ *
+ * An exported Flow screen without a declaration takes no parameters.
+ *
+ * @typeParam Name - The name exported by the screen barrel.
+ */
+export type FlowRouteParams<Name> = Name extends keyof ScreenParams
+  ? ScreenParams[Name] extends object | undefined
+    ? ScreenParams[Name]
+    : never
+  : undefined;
 
 /**
  * ### RouteParams
  *
- * A route needs a declaration even when its params are undefined. Reject the
- * entire declaration if any member is outside React Navigation's parameter type.
+ * Prefer the declared inputs even when the screen ignores its props.
+ * Ordinary screens can supply their own React Navigation route types.
  *
- * @typeParam Name - The route name exported by the screen barrel.
+ * @typeParam Name - Registered route name.
+ * @typeParam Screen - Component registered in a screen barrel.
  */
-export type RouteParams<Name> = Name extends keyof ScreenParams
-  ? ScreenParams[Name] extends object | undefined
-    ? ScreenParams[Name]
-    : never
-  : never;
+export type RouteParams<Name, Screen> = Name extends keyof ScreenParams
+  ? FlowRouteParams<Name>
+  : Screen extends JSXElementConstructor<infer Props>
+    ? Props extends { route: infer Route }
+      ? "params" extends keyof Route
+        ? Route["params"] extends object | undefined
+          ? Route["params"]
+          : never
+        : undefined
+      : undefined
+    : never;

@@ -18,7 +18,7 @@ import type { CrashedInterface } from "./Crashed.type";
  * the error as its value. Reach it as `Failure.Crashed`.
  *
  * @example
- * onFailed: [Failure.Crashed.handle((crash) => this.invoke(ErrorBoundaryFlow, { input: crash }))],
+ * onFailed: { Crashed: (error) => prepare(ErrorBoundaryFlow).start(error) },
  */
 class Crashed extends Failure<unknown> implements CrashedInterface {
   /**

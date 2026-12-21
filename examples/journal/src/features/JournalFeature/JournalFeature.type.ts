@@ -5,8 +5,6 @@
  * LICENSE file in the root directory of this source tree.
  */
 
-import type * as flows from "./flows";
-
 /**
  * ### Entry
  *
@@ -54,21 +52,4 @@ export interface Draft {
    * The text as entered, including unfinished paragraphs and whitespace.
    */
   readonly body: string;
-}
-
-/**
- * ### JournalFlows
- *
- * Derives the journal entry points from the same exports passed to Feature.from.
- */
-type JournalFlows = typeof flows;
-
-// Module augmentation
-declare module "@taeyoon0137/flow-react-navigation" {
-  /**
-   * ### FlowList
-   *
-   * Registers this Feature's Flow names for screen props.
-   */
-  interface FlowList extends JournalFlows {}
 }

@@ -27,13 +27,13 @@ declare module "@taeyoon0137/flow-react-navigation" {
   /**
    * ### ScreenParams
    *
-   * The reader takes the ID of the entry to display.
+   * Route inputs shared by the reader and its callers.
    */
   interface ScreenParams {
     /**
      * ### Entry
      *
-     * Parameters for the route exported as Entry.
+     * The entry to display.
      */
     Entry: EntryScreenParams;
   }

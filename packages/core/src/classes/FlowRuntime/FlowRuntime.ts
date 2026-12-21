@@ -6,10 +6,11 @@
  */
 
 import { ApplicationTerminatedError, FlowContractError } from "../Errors";
-import { Flow } from "../Flow";
+import { Execution } from "../Execution";
 
+import type { ApplicationFlow } from "@/types";
+import type { AnyFlow } from "../Execution";
 import type { Failure } from "../Failures";
-import type { AnyFlow, ApplicationFlowClass } from "../Flow";
 import type { FlowRuntimeInterface, FlowRuntimeOptions } from "./FlowRuntime.type";
 
 /**
@@ -17,7 +18,7 @@ import type { FlowRuntimeInterface, FlowRuntimeOptions } from "./FlowRuntime.typ
  *
  * Runs the Flows of one application. A router binding creates it, attaches views to Flow
  * Executions, and removes the views the runtime releases. The rules of each execution live in
- * `Flow`; the runtime keeps what concerns the application as a whole: starting the
+ * `Execution`; the runtime keeps what concerns the application as a whole: starting the
  * ApplicationFlow, Restart, the end of the application, and the router binding. Several
  * executions may be live at once and one may have several children; the runtime never designates
  * a current Flow ([COMP-12]).
@@ -30,14 +31,13 @@ class FlowRuntime implements FlowRuntimeInterface {
   /**
    * ### of
    *
-   * The runtime that created `flow`, for router bindings that extend `Flow`.
+   * The runtime that created `flow`, for router bindings.
    *
    * @param flow - Any Flow Execution, live or terminated.
    * @returns The runtime `flow` belongs to.
-   * @throws FlowContractError before field initialization finishes.
    */
   static of(flow: AnyFlow): FlowRuntime {
-    return Flow.runtimeOf(flow);
+    return Execution.runtimeOf(flow);
   }
 
   /**
@@ -48,11 +48,11 @@ class FlowRuntime implements FlowRuntimeInterface {
   readonly #options: FlowRuntimeOptions;
 
   /**
-   * ### #rootFlowClass
+   * ### #application
    *
-   * The class the application started with: the ApplicationFlow ([FLOW-18]).
+   * The Flow the application started with: the ApplicationFlow ([FLOW-18]).
    */
-  #rootFlowClass: ApplicationFlowClass | null = null;
+  #application: ApplicationFlow | null = null;
 
   /**
    * ### #rootFlow
@@ -100,27 +100,26 @@ class FlowRuntime implements FlowRuntimeInterface {
   /**
    * ### start
    *
-   * Invokes `application` without input, as the environment ([FLOW-18]). That class is the
+   * Invokes `application` without input, as the environment ([FLOW-18]). That Flow is the
    * ApplicationFlow from then on: the root of the Execution Tree, which no Flow may invoke.
    *
-   * @param application - The Flow class the application starts with.
-   * @throws FlowContractError when called a second time, or with a class that does not extend
-   *   `Flow`.
+   * @param application - The Flow the application starts with.
+   * @throws FlowContractError when called a second time, or with a value that is not a Flow.
    */
-  start(application: ApplicationFlowClass): void {
-    if (this.#ended || this.#rootFlowClass) {
+  start(application: ApplicationFlow): void {
+    if (this.#ended || this.#application) {
       throw new FlowContractError("The application was started twice; it has one ApplicationFlow, started once.");
     }
     // Known before the root runs, so that its code cannot invoke it ([FLOW-18]).
-    this.#rootFlowClass = application;
+    this.#application = application;
     try {
-      this.#rootFlow = Flow.createRoot(this, application);
+      this.#rootFlow = Execution.createRoot(this, application);
     } catch (error) {
-      this.#rootFlowClass = null;
+      this.#application = null;
       throw error;
     }
     // Known before its code runs, so that the code can request a Restart ([COMP-10]).
-    Flow.runEntryPoint(this.#rootFlow);
+    Execution.runEntryPoint(this.#rootFlow);
   }
 
   /**
@@ -133,7 +132,7 @@ class FlowRuntime implements FlowRuntimeInterface {
     const root = this.#rootFlow;
     this.#ended = true;
     this.#rootFlow = null;
-    if (root) Flow.discard(root);
+    if (root) Execution.discard(root);
   }
 
   /**
@@ -146,7 +145,7 @@ class FlowRuntime implements FlowRuntimeInterface {
    * @param key - The router's key for the view, unique among the views of the application.
    */
   attachView(flow: AnyFlow, key: string): void {
-    Flow.attachView(flow, key);
+    Execution.attachView(flow, key);
   }
 
   /**
@@ -160,7 +159,7 @@ class FlowRuntime implements FlowRuntimeInterface {
    * @param key - The key the view was attached with. A key `flow` does not hold changes nothing.
    */
   detachView(flow: AnyFlow, key: string): void {
-    Flow.detachView(flow, key);
+    Execution.detachView(flow, key);
   }
 
   /**
@@ -186,15 +185,32 @@ class FlowRuntime implements FlowRuntimeInterface {
   // ---- What the Flows use. Marked internal, so it stays out of the package's types.
 
   /**
-   * ### rootFlowClass
+   * ### notifyTermination
    *
-   * The class the application started with, which no Flow may invoke ([FLOW-18]).
+   * A binding's cleanup must never interrupt outcome delivery.
    *
-   * @returns The ApplicationFlow class, or `null` before `start`.
+   * @param flow - The execution that just ended.
    * @internal
    */
-  get rootFlowClass(): ApplicationFlowClass | null {
-    return this.#rootFlowClass;
+  notifyTermination(flow: AnyFlow): void {
+    try {
+      const result: unknown = this.#options.host.onTerminate?.(flow);
+      if (result !== undefined) Promise.resolve(result).catch((error: unknown) => this.reportError(error, flow));
+    } catch (error) {
+      this.reportError(error, flow);
+    }
+  }
+
+  /**
+   * ### application
+   *
+   * The Flow the application started with, which no Flow may invoke ([FLOW-18]).
+   *
+   * @returns The ApplicationFlow, or `null` before `start`.
+   * @internal
+   */
+  get application(): ApplicationFlow | null {
+    return this.#application;
   }
 
   /**
@@ -209,16 +225,16 @@ class FlowRuntime implements FlowRuntimeInterface {
    */
   restart(): void {
     const previous = this.#rootFlow;
-    const flowClass = this.#rootFlowClass;
+    const application = this.#application;
     // Only a live Flow Execution requests a Restart, so both are set; the check narrows the types.
-    if (!previous || !flowClass || this.#ended) return;
-    Flow.discard(previous);
-    // Abort listeners and host callbacks can synchronously dispose or replace the tree ([COMP-10]).
+    if (!previous || !application || this.#ended) return;
+    Execution.discard(previous);
+    // Host callbacks can synchronously dispose or replace the tree ([COMP-10]).
     if (this.#ended || this.#rootFlow !== previous) return;
-    const next = Flow.createRoot(this, flowClass);
+    const next = Execution.createRoot(this, application);
     this.#rootFlow = next;
     this.#options.host.reset();
-    if (this.#rootFlow === next) Flow.runEntryPoint(next);
+    if (this.#rootFlow === next) Execution.runEntryPoint(next);
   }
 
   /**

@@ -5,5 +5,8 @@
  * LICENSE file in the root directory of this source tree.
  */
 
+export * from "./createFeature";
+export * from "./createFlow";
 export * from "./createFlowNavigation";
 export * from "./createFlowNavigation.type";
+export { default as ForeignFlow } from "./ForeignFlow";

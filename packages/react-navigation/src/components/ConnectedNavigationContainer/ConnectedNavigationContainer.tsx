@@ -7,12 +7,14 @@
 
 import { useLayoutEffect, useRef, useState } from "react";
 
-import { ForeignFlow, NavigationHost } from "@/classes";
+import { NavigationHost } from "@/classes";
 import { NavigationHostContext } from "@/contexts";
 import { useFlowLinks } from "@/hooks";
 
+import ForeignFlow from "@/functions/ForeignFlow";
+
 import type { NavigationState } from "@react-navigation/native";
-import type { ApplicationFlowClass } from "@taeyoon0137/flow-core";
+import type { ApplicationFlow } from "@taeyoon0137/flow-core";
 import type { LinkHandler } from "@/classes";
 import type { ConnectedNavigationContainerProps, ContainerReplacement } from "./ConnectedNavigationContainer.type";
 
@@ -22,12 +24,12 @@ import type { ConnectedNavigationContainerProps, ContainerReplacement } from "./
  * The container, connected to the Flows through one `NavigationHost` for as long as it is
  * mounted.
  *
- * @typeParam Root - The application class that types the link handler.
+ * @typeParam Root - The ApplicationFlow that types the link handler.
  * @param props - The navigator and its props.
  * @param props.container - The React Navigation container to mount.
  * @param props.options - The container's props, except `ref`, and the Flows' own.
- * @param props.options.application - The ApplicationFlow. Only the class given on the first mount is
- *   invoked.
+ * @param props.options.application - The ApplicationFlow. Only the one given on the first mount is
+ *   started.
  * @param props.options.onError - Hears of each error thrown by a Flow's code. Omitted, the errors are
  *   reported nowhere but in the Crashes they become.
  * @param props.options.onApplicationTerminated - Hears of the failure that ends the application.
@@ -40,7 +42,7 @@ import type { ConnectedNavigationContainerProps, ContainerReplacement } from "./
  * @returns The container, providing the host to `useFlow`; nothing on the first render, before
  *   the ApplicationFlow has started.
  */
-const ConnectedNavigationContainer = <Root extends ApplicationFlowClass>({
+const ConnectedNavigationContainer = <Root extends ApplicationFlow>({
   container: Container,
   options: { application, onError, onApplicationTerminated, onLink, linking, onReady, onStateChange, ...props },
 }: ConnectedNavigationContainerProps<Root>) => {
@@ -71,7 +73,7 @@ const ConnectedNavigationContainer = <Root extends ApplicationFlowClass>({
       });
     };
   }, [host, application]);
-  // The host creates exactly the application class supplied when it first mounted.
+  // The host starts exactly the application supplied when it first mounted.
   const links = useFlowLinks(host, linking, onLink as LinkHandler | undefined);
   if (!started) return null;
 

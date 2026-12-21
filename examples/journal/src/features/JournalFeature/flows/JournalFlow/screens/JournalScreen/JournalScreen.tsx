@@ -10,12 +10,15 @@ import { Button, FlatList, Keyboard, StyleSheet, View } from "react-native";
 
 import NativeSegmentedControl from "@react-native-segmented-control/segmented-control";
 import { useTheme } from "@react-navigation/native";
+import { Failure, useFlow } from "@taeyoon0137/flow-react-navigation";
 
 import { EmptyState } from "@/components";
 
 import { EntryRow } from "./components";
 
 import { HeaderButton } from "@/features/JournalFeature/components";
+import { ComposeFlow } from "@/features/JournalFeature/flows/ComposeFlow";
+import { ReadFlow } from "@/features/JournalFeature/flows/ReadFlow";
 import { useDraft, useEntries, useScreenOptions } from "@/features/JournalFeature/hooks";
 
 import type { SegmentedControlProps } from "@react-native-segmented-control/segmented-control";
@@ -33,10 +36,11 @@ const SegmentedControl = NativeSegmentedControl as unknown as ComponentType<Segm
  *
  * Searches saved text and lets readers limit the results to bookmarks.
  *
- * @param props - The actions for composing and reading entries.
+ * @param _props - The route registered for the journal list.
  * @returns Search and bookmark filters over the same persisted collection.
  */
-const JournalScreen = ({ flow: journalFlow }: JournalScreenProps) => {
+const JournalScreen = (_props: JournalScreenProps) => {
+  const readFlow = useFlow(ReadFlow, { onFailed: { Cancelled: Failure.Cancelled.ignore } });
   const entries = useEntries();
   const hasDraft = Boolean(useDraft());
   const [query, setQuery] = useState("");
@@ -52,6 +56,20 @@ const JournalScreen = ({ flow: journalFlow }: JournalScreenProps) => {
   const top = useCallback(() => {
     list.current?.scrollToOffset({ offset: 0, animated: false });
   }, []);
+  const composeFlow = useFlow(ComposeFlow, {
+    /**
+     * ### onCompleted
+     *
+     * Clears the filters so the saved entry is visible when the reader closes.
+     */
+    onCompleted: () => {
+      search.current?.cancelSearch();
+      setBookmarked(false);
+      setQuery("");
+      top();
+    },
+    onFailed: { Cancelled: Failure.Cancelled.ignore },
+  });
   /**
    * ### compose
    *
@@ -59,13 +77,21 @@ const JournalScreen = ({ flow: journalFlow }: JournalScreenProps) => {
    */
   const compose = useCallback(() => {
     Keyboard.dismiss();
-    journalFlow.compose(() => {
-      search.current?.cancelSearch();
-      setBookmarked(false);
-      setQuery("");
-      top();
-    });
-  }, [journalFlow, top]);
+    composeFlow.start();
+  }, [composeFlow]);
+  /**
+   * ### read
+   *
+   * Starts a reader for a list selection.
+   *
+   * @param id - ID of the saved entry selected in the library.
+   */
+  const read = useCallback(
+    (id: string) => {
+      readFlow.start({ id });
+    },
+    [readFlow],
+  );
   const options = useMemo<NativeStackNavigationOptions>(
     () => ({
       headerRight: () => <HeaderButton title={hasDraft ? "이어서 쓰기" : "새 기록"} onPress={compose} />,
@@ -79,6 +105,11 @@ const JournalScreen = ({ flow: journalFlow }: JournalScreenProps) => {
         shouldShowHintSearchIcon: false,
         hideWhenScrolling: false,
         autoCapitalize: "none",
+        /**
+         * ### onChangeText
+         *
+         * @param event - The native search field update that starts a new result list.
+         */
         onChangeText: (event) => {
           setQuery(event.nativeEvent.text);
           top();
@@ -118,7 +149,7 @@ const JournalScreen = ({ flow: journalFlow }: JournalScreenProps) => {
           />
         </View>
       }
-      renderItem={({ item }) => <EntryRow entry={item} onRead={journalFlow.read} />}
+      renderItem={({ item }) => <EntryRow entry={item} onRead={read} />}
       ListEmptyComponent={
         term ? (
           <EmptyState title="검색 결과 없음" message="다른 단어로 검색해 보세요." />

@@ -10,7 +10,7 @@ import { createStaticNavigation } from "@react-navigation/native";
 import { ConnectedNavigationContainer } from "@/components";
 
 import type { NavigationContainer } from "@react-navigation/native";
-import type { ApplicationFlowClass } from "@taeyoon0137/flow-core";
+import type { ApplicationFlow } from "@taeyoon0137/flow-core";
 import type { ComponentType, ReactElement } from "react";
 import type {
   FlowNavigationProps,
@@ -32,7 +32,7 @@ import type {
  */
 export function createFlowNavigation(
   navigator: StaticNavigator,
-): <Root extends ApplicationFlowClass>(props: FlowNavigationProps<StaticContainerProps, Root>) => ReactElement | null;
+): <Root extends ApplicationFlow>(props: FlowNavigationProps<StaticContainerProps, Root>) => ReactElement | null;
 
 /**
  * ### createFlowNavigation
@@ -40,7 +40,7 @@ export function createFlowNavigation(
  * Connects react-navigation's `NavigationContainer` to the Flows. Render the component it returns
  * at the root of the application, with the application's navigators inside it as children. It
  * passes through the props of `NavigationContainer`, including `linking` typed against
- * the registered root routes. It invokes `application` when it
+ * the registered root routes. It starts `application` when it
  * first mounts ([FLOW-18]), and from then on keeps the routes and the Flow Executions in step.
  *
  * @param Container - react-navigation's `NavigationContainer`.
@@ -60,7 +60,7 @@ export function createFlowNavigation(
  */
 export function createFlowNavigation(
   Container: typeof NavigationContainer,
-): <Root extends ApplicationFlowClass>(
+): <Root extends ApplicationFlow>(
   props: FlowNavigationProps<RootNavigationContainerProps, Root>,
 ) => ReactElement | null;
 
@@ -70,7 +70,7 @@ export function createFlowNavigation(
  * Connects a navigation container to the Flows: the component `createStaticNavigation` returns,
  * or any component that takes the props and ref of `NavigationContainer`. Render the component it
  * returns at the root of the application in its place. That component takes the container's
- * props, `linking` included, and passes them on. It invokes `application` when it first mounts
+ * props, `linking` included, and passes them on. It starts `application` when it first mounts
  * ([FLOW-18]), and from then on keeps the routes and the Flow Executions in step: each route
  * belongs to the execution that opened it, leaving the last route of an execution that emitted
  * nothing cancels it, a failure removes the routes of the failed executions, and a Restart returns
@@ -93,7 +93,7 @@ export function createFlowNavigation(
  */
 export function createFlowNavigation<Props extends NavigationContainerLikeProps>(
   Container: ComponentType<Props>,
-): <Root extends ApplicationFlowClass>(props: FlowNavigationProps<Props, Root>) => ReactElement | null;
+): <Root extends ApplicationFlow>(props: FlowNavigationProps<Props, Root>) => ReactElement | null;
 
 /**
  * ### createFlowNavigation
@@ -105,7 +105,7 @@ export function createFlowNavigation<Props extends NavigationContainerLikeProps>
  */
 export function createFlowNavigation(
   navigation: StaticNavigator | ComponentType<NavigationContainerLikeProps> | typeof NavigationContainer,
-): <Root extends ApplicationFlowClass>(
+): <Root extends ApplicationFlow>(
   props: FlowNavigationProps<NavigationContainerLikeProps, Root>,
 ) => ReactElement | null {
   // `NavigationContainer` is generic, so TypeScript does not match it to one props type; it takes

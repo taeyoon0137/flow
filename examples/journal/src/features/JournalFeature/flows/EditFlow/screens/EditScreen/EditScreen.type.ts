@@ -13,27 +13,3 @@ import type { FlowScreenProps } from "@taeyoon0137/flow-react-navigation";
  * The editing execution that owns the revision and its draft.
  */
 export type EditScreenProps = FlowScreenProps<"EditFlow", "Edit">;
-
-/**
- * ### EditScreenParams
- *
- * EditFlow captures the entry snapshot when invoked.
- */
-export type EditScreenParams = undefined;
-
-// Module augmentation
-declare module "@taeyoon0137/flow-react-navigation" {
-  /**
-   * ### ScreenParams
-   *
-   * The revision uses the snapshot already held by the execution.
-   */
-  interface ScreenParams {
-    /**
-     * ### Edit
-     *
-     * Parameters for the route exported as Edit.
-     */
-    Edit: EditScreenParams;
-  }
-}

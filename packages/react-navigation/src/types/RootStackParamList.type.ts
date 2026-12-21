@@ -18,6 +18,15 @@ import type { Routes } from "./Routes.type";
 import type { ScreenList } from "./ScreenList.type";
 
 /**
+ * ### RegisteredRoutes
+ *
+ * Only screens exported by a registered Flow contribute to the root route map.
+ */
+type RegisteredRoutes = {
+  [Item in Routes<ScreenList> as Item["name"]]: Item["value"];
+};
+
+/**
  * ### RootStackParamList
  *
  * Projects the merged root interface into a parameter map for native stack generics.
@@ -25,15 +34,6 @@ import type { ScreenList } from "./ScreenList.type";
  */
 export type RootStackParamList = {
   [Name in keyof ReactNavigation.RootParamList]: ReactNavigation.RootParamList[Name];
-};
-
-/**
- * ### RegisteredRoutes
- *
- * Flattens the per-Flow parameter maps independently of the application's navigator.
- */
-type RegisteredRoutes = {
-  [Item in Routes<ScreenList> as Item["name"]]: Item["value"];
 };
 
 /**

@@ -12,7 +12,7 @@ import type {
   NavigationContainerRef,
   NavigationState,
 } from "@react-navigation/native";
-import type { ApplicationFlowClass, FlowRuntimeOptions } from "@taeyoon0137/flow-core";
+import type { ApplicationFlow, FlowRuntimeOptions } from "@taeyoon0137/flow-core";
 import type { ComponentProps, Ref } from "react";
 import type { LinkHandler } from "@/classes";
 import type { FlowLinkingOptions } from "@/hooks";
@@ -25,24 +25,25 @@ import type { RootStackParamList } from "@/types";
  * `ref`, and the Flows' own. `onLink` can consume native URLs before route matching.
  *
  * @typeParam Props - The props of the container it wraps.
- * @typeParam Root - The ApplicationFlow class supplied to the container.
+ * @typeParam Root - The ApplicationFlow supplied to the container.
  */
 export type FlowNavigationProps<
   Props extends NavigationContainerLikeProps,
-  Root extends ApplicationFlowClass = ApplicationFlowClass,
+  Root extends ApplicationFlow = ApplicationFlow,
 > = Omit<Props, "ref"> &
   Pick<FlowRuntimeOptions, "onError" | "onApplicationTerminated"> & {
     /**
      * ### application
      *
-     * The ApplicationFlow, invoked once when the component first mounts ([FLOW-18]).
+     * The ApplicationFlow, started once when the component first mounts ([FLOW-18]).
      */
     readonly application: Root;
 
     /**
      * ### onLink
      *
-     * Return true for Flow-only URLs. Return false to let the router handle a regular screen.
+     * Receives the URL and the context of the ApplicationFlow Execution. Return true for Flow-only
+     * URLs. Return false to let the router handle a regular screen.
      */
     readonly onLink?: LinkHandler<NoInfer<Root>>;
   };

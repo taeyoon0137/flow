@@ -23,27 +23,32 @@ Use Flows to organize screen navigation in a React Native app built with [React 
 
 ## What you can build
 
-A Flow is a unit of functionality that serves one purpose ([FLOW-1]). Each task a user wants to accomplish, such as signing in, making a payment, or writing a post, gets its own Flow. Flows invoke one another to move the user through the app.
+A Flow is a unit of functionality that serves one purpose ([FLOW-1]). Signing in, paying, and writing a post are each one Flow, and an app is built by Flows calling other Flows. In this package:
 
-- **A Flow is a class.** Each subclass of `Flow` defines one Flow and declares its Contract ([FLOW-2]). The Contract specifies the input, the Completion value, the kinds and values of Failures the Flow can produce directly, and any permitted Successor Flows. Each Flow Invocation creates a new instance of the class. That instance represents one Flow Execution.
-- **Screens belong to Flows.** When a Flow opens a screen through `this.navigation`, the screen belongs to that Flow Execution. Routes opened directly from screens inherit the preceding or enclosing route's owner. Initial screens and other routes without an owner belong to `ForeignFlow`. Screens registered by a Flow receive the execution as the `flow` prop. Existing screens can access it with `useFlow`.
-- **An Outcome is either a Completion or a Failure.** A Flow calls `this.complete(value)` to produce a Completion or `this.fail(failure)` to produce a Failure ([FLOW-6]). The caller receives Outcomes through Handlers. A Live execution can produce multiple Completions. A later Failure follows the same Invocation’s failure-handling rules ([FLOW-12], [COMP-2]).
-- **A Flow ends when it has no screens left, no code running, and no invoked Flow still running.** If it ends without producing an Outcome, the runtime treats it as having produced a Cancellation ([FLOW-14]). If work or child Invocations remain after the last screen closes, the execution stays Live.
-- **The ApplicationFlow is the root of the app.** The Flow class you pass to the root navigation as `application` runs at startup and stays Live for the lifetime of the app ([FLOW-18]).
-- **A Feature groups related Flows.** Other Features invoke Flows exported by its public barrel ([FEAT-1]).
+- **Define a Flow with `createFlow(entry)` or `createFlow(options, entry)`.** Declare just the input and completion fields you need with `createFlow<{ input: Order; completed: Receipt }>()(options, entry)` ([FLOW-2]). TypeScript infers screens, state, failures and handoff targets from `screens`, `state`, `failures` and `successors`.
+- **The entry point receives a context:** `{ input, state, setState, navigation, prepare, complete, fail, handoff, restart }`. Use `navigation` to open screens, `prepare(Target).start(...)` to call another Flow, and `complete(value)` and `fail.UploadRejected({ reason })` to produce a result ([FLOW-6]). Promises returned by the entry point or result handlers keep the execution live.
+- **The entry point can return a cleanup function.** For example, `return state.close` releases a session when the execution ends, even if the entry point resolves after release. The runtime calls it once. Completion alone does not trigger cleanup.
+- **Screens belong to Flows.** A screen a Flow opens through `navigation` belongs to that Flow's execution. A route opened directly from a screen inherits the owner of the previous or parent route. A route that inherits no owner, such as the initial screen, belongs to the package's internal `ForeignFlow` execution. A screen registered with a Flow receives its own execution (`input`, `state`, `setState`, `complete`, `fail`, `handoff`, `restart`) as the `flow` prop.
+- **A screen calls another Flow with `useFlow(Target)`.** Call `start(input, overrides)` from an event handler. This is the same for a screen registered with a Flow and for an existing screen. The result handlers belong to the execution that owns the screen.
+- **A result is either a completion or a Failure.** While the execution is active it may complete several times, and a later Failure follows the same invocation's Failure handling ([FLOW-12], [COMP-2]).
+- **An active entry point, result handler or child invocation keeps the execution live after its last screen closes.** When an execution other than the ApplicationFlow ends without an outcome, the caller receives Cancellation ([ACT-6], [FLOW-10], [FLOW-14]).
+- **The ApplicationFlow is the root of the whole app.** The Flow passed as `application` to the root navigation runs when the app starts and does not end while the app is alive ([FLOW-18]).
+- **A Feature groups Flows.** Create one with `createFeature({ flows, screens? })`. Other Features call the Flows exported by its public barrel ([FEAT-1]).
 
-The [specification](../../README.en.md) defines the terms and rules. You can follow this README without reading the specification first.
+The definitions of the terms and rules are in the [specification](../../README.en.md). This document is written so that you can follow it without reading the specification first.
 
 ### What the app declares
 
-| Task | App code | Package behavior |
+| Task | Code the app writes | What the package handles |
 | --- | --- | --- |
-| Set up the app once | Set `groups: features` in `AppStack`, register it as `RootNavigator`, and pass `application` to the root returned by `createFlowNavigation(AppStack)`. | Starts the ApplicationFlow and manages route ownership and execution lifetimes. |
-| Add a Feature | Create it with `Feature.from(flows)`, extend `FlowList` with the type of that barrel, and export the Feature from `features/index.ts`. | Combines the exported Flows and their screens into a navigator group. |
-| Add a Flow | Define its input, Outcomes and `run()`. Export it from `flows/index.ts`. If it owns screens, connect its barrel with `static readonly screens = screens`. | Creates an execution per Invocation and handles Outcome delivery, Cancellation, Handoff and Release. |
-| Add a screen | Extend `ScreenParams` in the screen’s `.type.ts` file and export the component through the `screens` barrel. For a Flow-owned screen, type its props with `FlowScreenProps<"HomeFlow", "Note">`. | Registers the screen and its options. For Flow-owned screens, it checks ownership, supplies `flow`, and merges route types into `ReactNavigation.RootParamList`. |
+| Connect to the app for the first time | Set `groups: features` on `AppStack` and register the stack as `RootNavigator`. Pass `application` to the component returned by `createFlowNavigation(AppStack)`. | Starts the ApplicationFlow and manages route ownership and execution lifetime. |
+| Add a Feature | Export the result of `createFeature({ flows })` from `features/index.ts`. | Groups the screens and derives `FlowList`. |
+| Add a Flow | Declare it with `createFlow({ screens }, entry)` and export it from `flows/index.ts`. Omit `screens` if it has none. | Creates an execution per call and handles result delivery, Cancellation, handoff, and release. |
+| Add a screen | Define its props in the screen type file and export the component from the screen barrel. | Infers routes and inputs from screen exports and `ScreenParams` and checks ownership. |
+| Read or save from a screen | Keep existing React hooks and event handlers. | The app and client manage the lifetime and cancellation of work started directly by the screen. |
+| Share state | Initialize it with `state` and update it with `flow.setState`. | Updates the screens of this execution. |
 
-With the [static configuration](#1-register-the-screens), adding a screen requires no edits to `AppStack` or a global route list. The app decides which Failures to handle, which Flow to invoke for an external link, and how to persist data.
+With [static configuration](#1-register-the-screens), adding a screen does not require editing `AppStack` or a global route list. The app decides which Failures to handle, which Flow an external link goes to, and where data is stored.
 
 ## Installation
 
@@ -51,13 +56,11 @@ With the [static configuration](#1-register-the-screens), adding a screen requir
 pnpm add @taeyoon0137/flow-react-navigation @react-navigation/native
 ```
 
-Follow the [React Navigation installation guide](https://reactnavigation.org/docs/getting-started) to set up React Navigation and your navigator of choice. The examples here use `@react-navigation/native-stack`.
-
-This package requires `@react-navigation/native` 7.x (at least 7.5.3) and `react` 19.1.0 or later. We used `@react-navigation/native` 7.5.3, `react` 19.3.0, and `react-native` 0.88.2 for development and type checking.
+Install React Navigation itself and the navigator you use (the examples here use `@react-navigation/native-stack`) as described in [React Navigation's getting started guide](https://reactnavigation.org/docs/getting-started). This package requires `@react-navigation/native` 7.5.3 or later within 7.x and `react` 19.1.0 or later. Development and type checking used `@react-navigation/native` 7.5.3, `react` 19.3.0, and `react-native` 0.88.2.
 
 ## Getting started
 
-Start with a blank React Native app. You'll build a home screen where the user can open a sheet to write a note. Saving opens the note on its own screen. Swiping down to dismiss the sheet leaves the user on the home screen. Each step includes the full code and explains how it fits into the app. The file paths follow the [recommended folder structure](#recommended-folder-structure). The examples use `@/` for `src/`. Configure this alias in TypeScript and the bundler. The Expo sample uses [tsconfig.json](../../examples/journal/tsconfig.json).
+Start from a blank React Native app. You will build an app where the user writes a note on the home screen, sees the saved note, and stays on home if they dismiss the sheet. Each step shows the finished code and explains why the step is needed. File locations follow the [recommended folder structure](#recommended-folder-structure). In the examples, `@/` refers to `src/`; configure this alias in TypeScript and your bundler. The Expo sample keeps it in [tsconfig.json](../../examples/journal/tsconfig.json).
 
 ```text
 src/
@@ -73,12 +76,13 @@ src/
 └── features/
     ├── ApplicationFeature/
     │   ├── ApplicationFeature.ts
-    │   ├── ApplicationFeature.type.ts
+    │   ├── utils/
+    │   │   ├── handleLink.ts
+    │   │   └── openEntry.ts
     │   ├── flows/ApplicationFlow/
     │   └── screens/LaunchScreen/
     └── HomeFeature/
         ├── HomeFeature.ts
-        ├── HomeFeature.type.ts
         └── flows/
             ├── HomeFlow/
             │   ├── HomeFlow.ts
@@ -94,28 +98,21 @@ src/
 
 ### 1. Register the screens
 
-`Feature.from` builds one React Navigation group from each Feature's barrel. `AppStack` passes the `features` namespace to `groups` once. This README uses React Navigation's static configuration (`createNativeStackNavigator({ groups })`) by default; [step 6](#6-connect-the-root-navigation-to-the-flows) covers the dynamic configuration. Flows open screens by their registered route names. The library registers each Flow’s screens in `ReactNavigation.RootParamList` automatically. The app registers its stack as `RootNavigator` once in `AppStack.type.ts`. Calling `useNavigation()` in a screen gives `navigate`, `push`, and `replace` the same checks for route names and params.
+`createFeature` reads each Feature's barrels and builds a React Navigation screen group. `AppStack` passes the `features` barrel to `groups` once. This document uses React Navigation's static configuration (`createNativeStackNavigator({ groups })`) by default; dynamic configuration is covered in [step 6](#6-connect-the-root-navigation-to-the-flows). A Flow opens a screen by its registered route name. The library registers each Flow's screens in `ReactNavigation.RootParamList` automatically. The app connects the actual stack to `RootNavigator` once in `AppStack.type.ts`. Calling `useNavigation()` in a screen then checks route names and params for `navigate`, `push`, and `replace`.
 
-The navigator renders `Launch` first. No Flow opened the route the container renders, so it belongs to `ForeignFlow`, not to the Flow responsible for the screen (see [Which Flow owns a screen](#which-flow-owns-a-screen)). So don't use a screen that a Flow opens as the initial route. Give the navigator a dedicated launch screen instead. The first Flow replaces it with its own screen.
+`Launch` at the front is the initial route the navigator renders first. A route the container renders was not opened by a Flow, so it belongs to `ForeignFlow` rather than to the Flow that handles the screen ([Which Flow owns a screen](#which-flow-owns-a-screen)). That is why a screen opened by a Flow is not used as the initial route; a separate launch screen is. The first Flow replaces this screen with its own.
 
-The public barrel at `@/features/HomeFeature` exports `HomeFeature` and all its Flows by name. Other Features use `import { HomeFeature } from "@/features/HomeFeature"` and invoke `HomeFeature.HomeFlow`. The `@/features` barrel re-exports just those same Feature objects, so `AppStack` can pass the entire barrel to `groups`. Callers can invoke `NoteComposeFlow` directly to collect text or start with `HomeFlow` to show the home screen first. Put guidance on the Flow class in `@remarks` and link related Flows with `@see`. Reserve `@deprecated` for APIs callers should stop using.
+`@/features/HomeFeature` exports `HomeFeature` and every Flow by name. Another Feature imports it with `import { HomeFeature } from "@/features/HomeFeature"` and calls `HomeFeature.HomeFlow`. `@/features` re-exports only each Feature's object, and `AppStack` passes that whole barrel to `groups`. Call `NoteComposeFlow` to collect note text right away, or `HomeFlow` to show the home screen first. Describe the choice in each Flow declaration's `@remarks` and link related Flows with `@see`. Use `@deprecated` only when you actually recommend against using a Flow.
 
-In each Feature’s type file, extend `FlowList` with the type of its `flows` barrel. Screens pass the exported Flow and route names to `FlowScreenProps`. They need no import of their own Flow.
+Connect the Feature barrel to `FeatureList` once in `AppStack.type.ts`. The library derives `FlowList` and `ScreenList` from that barrel. A screen does not import its own Flow.
 
-Export each new Flow once from its Feature’s `flows/index.ts`. A Flow with screens references its own `screens` barrel in `static readonly screens`. `Feature.from(flows)` collects those screens into a single group. A screen’s route name and params alone cannot identify the expected Flow. The library uses the association to check the actual execution against the declared Flow when rendering the screen. Put ordinary screens such as `Launch` in the Feature’s `screens/` directory and pass them as the second argument to `Feature.from(flows, screens)`. Spreading both barrels into one object could overwrite a Flow with an ordinary screen of the same name. Each route name must be unique across the group.
+When you add a Flow, export it once from its Feature's `flows/index.ts`. A Flow with screens connects its `screens` barrel through the `screens` option of `createFlow`. `createFeature({ flows })` gathers each Flow's screens into one group. A screen's registration alone does not say which execution should open it. This connection lets the library check at render time that the actual execution belongs to the right Flow. A screen no particular Flow opens, such as `Launch`, goes in the Feature's `screens/` folder and is passed as `screens` in `createFeature({ flows, screens })`. Spreading both barrels into one object could let a Flow and an ordinary screen with the same name overwrite each other. Screen names must be unique across both barrels.
 
-Every screen has a `ScreenName.type.ts` file next to its component. Declare the route name and parameter type in `ScreenParams` there. Use `undefined` for a route without parameters. The screen’s `index.ts` names the component and re-exports its types with `export *`. The parent `screens/index.ts` re-exports the screen directory. The export name becomes the route name. For example, `export { default as Note } from "./NoteScreen"` registers `Note`. Route names must be unique across the stack. Keep `NoteEditor` in `NoteComposeScreen/components/` and out of the screen barrel.
+Keep a `ScreenName.type.ts` file beside every screen. Pass only the Flow and screen names to `FlowScreenProps`. If the route takes parameters, declare them once under the route name in `ScreenParams` in the same file. Name the route in the screen barrel with `export { default as Note } from "./NoteScreen"`, export types with `export *`, and re-export the folder from `screens/index.ts`. Route names must be unique within a stack.
 
 ```ts
 // src/features/ApplicationFeature/screens/LaunchScreen/LaunchScreen.type.ts
 export type LaunchScreenParams = undefined;
-
-// Module augmentation
-declare module "@taeyoon0137/flow-react-navigation" {
-  interface ScreenParams {
-    Launch: LaunchScreenParams;
-  }
-}
 ```
 
 ```tsx
@@ -153,6 +150,7 @@ export default AppStack;
 
 ```ts
 // src/apps/AppStack/AppStack.type.ts
+import type * as features from "@/features";
 import type AppStack from "./AppStack";
 
 export type AppStackType = typeof AppStack;
@@ -160,6 +158,13 @@ export type AppStackType = typeof AppStack;
 // Module augmentation
 declare module "@react-navigation/native" {
   interface RootNavigator extends AppStackType {}
+}
+
+type Features = typeof features;
+
+// Module augmentation
+declare module "@taeyoon0137/flow-react-navigation" {
+  interface FeatureList extends Features {}
 }
 ```
 
@@ -170,66 +175,51 @@ export { default as AppStack } from "./AppStack";
 export type * from "./AppStack.type";
 ```
 
-You'll create the other three screens in the next few steps.
+The three screens are built in the following steps.
 
 ### 2. Create a Flow that opens a screen
 
-`HomeFlow` opens the home screen. Use `run()` to define what happens on invocation and `screens` to declare which screens the Flow opens. Omit `screens` for a Flow without screens.
+`HomeFlow` opens the home screen. Pass the screen barrel in the options to `createFlow`, followed by the entry function. Omit `screens` for a Flow without screens.
 
-- `name` identifies the Flow in error messages and reports. It defaults to the class name. Set it explicitly for a stable name after minification.
-- `failures` lists the classes of Failures this Flow can produce directly. Omit it if there are none.
-- `run()` is the body of the Flow. It runs once per Invocation.
+- `name` is used in error messages and error reports. The default is the entry function's name, or `Flow` for an anonymous function. Set it yourself if it must stay the same after minification.
+- Declare direct failures and successors once, for example `failures: { UploadRejected }` and `successors: { PostViewFlow }`. Screens use `flow.fail.UploadRejected({ reason })` and `flow.handoff.PostViewFlow(input)` without importing either definition. Omit unused declarations.
+- The entry point runs once each time the Flow is called.
 
-Use `this.navigation` to access the app's navigation object. Any route you open through it belongs to this Flow Execution. As long as that route remains in the navigation state, `HomeFlow` stays Live ([ACT-6]). Since the home screen should be first in the stack, `HomeFlow` uses `reset` to replace the launch screen with the home screen. Using `navigate` would leave the launch screen underneath, so going back would take the user there.
+`navigation` is the app's navigation. Routes opened through it belong to this Flow execution. While such a route remains in the navigation state, `HomeFlow` does not end ([ACT-6]). `HomeFlow` handles the app's first screen, so it uses `reset` instead of `navigate` to turn the launch screen into the home screen. With `navigate`, the launch screen would remain under home and the back gesture would return to it.
 
 ```ts
 // src/features/HomeFeature/flows/HomeFlow/HomeFlow.ts
-import { Failure, Flow } from "@taeyoon0137/flow-react-navigation";
+import { createFlow } from "@taeyoon0137/flow-react-navigation";
 
 import * as screens from "./screens";
 
-import { NoteComposeFlow } from "../NoteComposeFlow";
-
-class HomeFlow extends Flow {
-  static readonly screens = screens;
-
-  protected run() {
+/**
+ * ### HomeFlow
+ *
+ * Shows the home screen, where the user writes and reads notes.
+ */
+const HomeFlow = createFlow(
+  { screens },
+  ({ navigation }) => {
     // Replaces the launch screen, so home is the first screen of the stack.
-    this.navigation.reset({ index: 0, routes: [{ name: "Home" }] });
-  }
-
-  /** "Write" on the home screen. */
-  write = this.action(() => {
-    this.invoke(NoteComposeFlow, {
-      onCompleted: (text) => this.navigation.navigate("Note", { text }),
-      onFailed: [Failure.Cancelled.handle(() => {})], // stay on the home screen
-    });
-  });
-}
+    navigation.reset({ index: 0, routes: [{ name: "Home" }] });
+  },
+);
 
 export default HomeFlow;
 ```
 
-`this.action` creates a callback for the screen inside the Flow. The button simply calls `onPress`. The work function receives its `AbortSignal` first and then any arguments from the screen. The callback keeps `this` and ignores events after Termination.
+### 3. Call a Flow from a screen
 
-### 3. Access the Flow from a screen
+A screen prepares the Flow it calls with `useFlow(Target)` and calls `start` from an event handler. Preparing is safe during rendering, and rendering starts no Flow. Each `start` creates a separate execution, and the result handlers belong to the Flow that owns the screen. Calling `start` on a stale preparation, after the screen has gone or has become another execution's screen, starts nothing and returns `undefined`. Calls that were already started stay as they are.
 
-The `flow` prop in `FlowScreenProps<"HomeFlow", "Home">` is the execution that opened this home screen. The Write button calls `homeFlow.write`. The Read example button uses `useNavigation()` to open `Note` directly within the same Flow. The library checks ownership with `useFlow` before rendering. If the owning execution is outside `HomeFlow`, the library throws `FlowContractError`.
+The write button starts `NoteComposeFlow`, opens the note screen on completion, and ignores Cancellation. The read button moves within the same Flow, so it opens `Note` directly with `useNavigation()`. The called Flow is built in [step 4](#4-invoke-another-flow). The `flow` of `FlowScreenProps<"HomeFlow", "Home">` is the execution that opened this home screen. This example does not use it, but the library checks ownership before rendering: if the execution that owns the screen is not `HomeFlow`, a `FlowContractError` is thrown.
 
 ```ts
 // src/features/HomeFeature/flows/HomeFlow/screens/HomeScreen/HomeScreen.type.ts
 import type { FlowScreenProps } from "@taeyoon0137/flow-react-navigation";
 
 export type HomeScreenProps = FlowScreenProps<"HomeFlow", "Home">;
-
-export type HomeScreenParams = undefined;
-
-// Module augmentation
-declare module "@taeyoon0137/flow-react-navigation" {
-  interface ScreenParams {
-    Home: HomeScreenParams;
-  }
-}
 ```
 
 ```tsx
@@ -237,14 +227,24 @@ declare module "@taeyoon0137/flow-react-navigation" {
 import { useNavigation } from "@react-navigation/native";
 import { Button, View } from "react-native";
 
+import { Failure, useFlow } from "@taeyoon0137/flow-react-navigation";
+
+import { NoteComposeFlow } from "@/features/HomeFeature/flows/NoteComposeFlow";
+
 import type { HomeScreenProps } from "./HomeScreen.type";
 
-const HomeScreen = ({ flow: homeFlow }: HomeScreenProps) => {
+const HomeScreen = (_props: HomeScreenProps) => {
   const navigation = useNavigation();
+  const noteComposeFlow = useFlow(NoteComposeFlow, {
+    onCompleted: (text) => navigation.push("Note", { text }),
+    onFailed: { Cancelled: Failure.Cancelled.ignore },
+  });
+
+  const write = () => noteComposeFlow.start();
 
   return (
     <View style={{ padding: 16 }}>
-      <Button title="Write" onPress={homeFlow.write} />
+      <Button title="Write" onPress={write} />
       <Button title="Read example" onPress={() => navigation.push("Note", { text: "Hello" })} />
     </View>
   );
@@ -253,9 +253,9 @@ const HomeScreen = ({ flow: homeFlow }: HomeScreenProps) => {
 export default HomeScreen;
 ```
 
-Pass the values a screen displays as route params. React doesn't track fields on a Flow instance as state, so changing a field won't trigger a re-render.
+With `"HomeFlow"` as the first argument, the second must be one of its exports, `"Home"` or `"Note"`. Define the parameters for `Note` once in `NoteScreenParams`.
 
-The screen barrel exports `NoteScreen` as `Note`. In its type file, add the params for `Note` to `ScreenParams`. Once you select `"HomeFlow"` in `FlowScreenProps`, the second argument accepts only `"Home"` and `"Note"`, the routes exported by that Flow.
+Use `route.params` for route inputs. For shared state, call `flow.setState(previous => ({ ...previous, saved: true }))` with an updater or pass the next value directly. Mutating the same object does not trigger an update. Screens see a render snapshot. Reading `context.state` on the entry context returns the latest value. Keep screen-local state in React’s `useState`.
 
 ```ts
 // src/features/HomeFeature/flows/HomeFlow/screens/NoteScreen/NoteScreen.type.ts
@@ -320,11 +320,11 @@ export { default as HomeFlow } from "./HomeFlow";
 
 ### 4. Invoke another Flow
 
-Writing a note has a purpose of its own, so give it a separate Flow. `NoteComposeFlow` takes no input (`void`) and returns the note text (`string`) as its Completion value. These two type arguments define its Contract. The caller only needs to know the Contract. `NoteComposeFlow` decides which screen to use for writing the note.
+`NoteComposeFlow` declares only `completed` because it returns the note text and requires no input. Callers can use `start()`.
 
 ```ts
 // src/features/HomeFeature/flows/NoteComposeFlow/NoteComposeFlow.ts
-import { Flow } from "@taeyoon0137/flow-react-navigation";
+import { createFlow } from "@taeyoon0137/flow-react-navigation";
 
 import * as screens from "./screens";
 
@@ -341,20 +341,15 @@ import type { HomeFlow } from "../HomeFlow";
  *
  * @see {@link HomeFlow}
  */
-class NoteComposeFlow extends Flow<void, string> {
-  static readonly screens = screens;
-
-  protected run() {
-    this.navigation.navigate("NoteCompose");
-  }
-
-  save = this.action((_, text: string) => this.complete(text, { release: true }));
-}
+const NoteComposeFlow = createFlow<{ completed: string }>()(
+  { screens },
+  ({ navigation }) => navigation.navigate("NoteCompose"),
+);
 
 export default NoteComposeFlow;
 ```
 
-`NoteEditor` only calls `onSave(text)`. `NoteComposeFlow.save` decides when to complete and release the screen. With `release: true`, the runtime closes all of this Flow's screens after delivering the Completion. Without that option, the sheet stays in the stack and the user can return to it.
+`NoteEditor` calls `onSave(text)`. Calling `complete.release(text)` closes the sheet after delivering the text. Use `complete(text)` to let the user return and save again.
 
 ```ts
 // src/features/HomeFeature/flows/NoteComposeFlow/screens/NoteComposeScreen/components/NoteEditor/NoteEditor.type.ts
@@ -406,15 +401,6 @@ export * from "./NoteEditor";
 import type { FlowScreenProps } from "@taeyoon0137/flow-react-navigation";
 
 export type NoteComposeScreenProps = FlowScreenProps<"NoteComposeFlow", "NoteCompose">;
-
-export type NoteComposeScreenParams = undefined;
-
-// Module augmentation
-declare module "@taeyoon0137/flow-react-navigation" {
-  interface ScreenParams {
-    NoteCompose: NoteComposeScreenParams;
-  }
-}
 ```
 
 ```tsx
@@ -424,7 +410,7 @@ import { NoteEditor } from "./components";
 import type { NoteComposeScreenProps } from "./NoteComposeScreen.type";
 
 const NoteComposeScreen = ({ flow: noteComposeFlow }: NoteComposeScreenProps) => {
-  return <NoteEditor onSave={noteComposeFlow.save} />;
+  return <NoteEditor onSave={(text) => noteComposeFlow.complete.release(text)} />;
 };
 
 NoteComposeScreen.options = {
@@ -460,51 +446,42 @@ export * from "./NoteComposeFlow";
 
 ```ts
 // src/features/HomeFeature/HomeFeature.ts
-import { Feature } from "@taeyoon0137/flow-react-navigation";
+import { createFeature } from "@taeyoon0137/flow-react-navigation";
 
 import * as flows from "./flows";
 
-const HomeFeature = Feature.from(flows);
+const HomeFeature = createFeature({ flows });
 
 export default HomeFeature;
 ```
 
 ```ts
-// src/features/HomeFeature/HomeFeature.type.ts
-import type * as flows from "./flows";
-
-type HomeFlows = typeof flows;
-
-// Module augmentation
-declare module "@taeyoon0137/flow-react-navigation" {
-  interface FlowList extends HomeFlows {}
-}
-```
-
-```ts
 // src/features/HomeFeature/index.ts
 export { default as HomeFeature } from "./HomeFeature";
-export type * from "./HomeFeature.type";
 export * from "./flows";
 ```
 
-`HomeFlow.write` from step 2 uses `this.invoke` to start `NoteComposeFlow` and register Handlers for its Outcomes. `onCompleted` receives the Completion and opens the note screen. `onFailed` holds the Failure Handlers in registration order. The Handler registered with `Failure.Cancelled.handle(...)` takes no action on Cancellation, so the user stays on the home screen. If no Handler matches a Failure, the calling Flow produces that same Failure as its own ([COMP-14]).
+`useFlow(Target, defaults)` and `prepare(Target, defaults)` register optional handlers without starting a Flow. In step 3 the button calls `noteComposeFlow.start()`. The completion opens the note. Cancellation leaves the user on the home screen. Unhandled failures bubble unchanged ([COMP-14]).
+
+Pass input directly to `start(input, overrides)`. The second argument can replace `onCompleted` or handle individual failures for that call. A call checks its own failure handlers in order and then the defaults. Only the first match runs. For a target without input, put shared handlers on the preparation or use `start(undefined, overrides)` for a single call. A new render keeps the handle and its `start` stable for the same owner and target. New calls use the committed handlers. Existing calls keep their original handlers, even for repeated completions.
+
+Use `complete.release()` to complete without a payload and release current Actions, or `complete.release(result)` for a payload. Plain `complete()` allows repeated completions ([FLOW-12], [ACT-9]).
+
+Code inside a Flow calls another Flow through the `prepare` in its context, as in `prepare(HomeFeature.HomeFlow).start(...)`. Components use `useFlow` instead of that function.
 
 ### 5. Create the ApplicationFlow
 
-The ApplicationFlow runs at startup. It invokes the app's first Flow and stays Live for the lifetime of the app. No other Flow can invoke the ApplicationFlow ([FLOW-18]).
+The ApplicationFlow runs when the app starts. It calls the app's first Flow and does not end while the app is alive. No other Flow can call the ApplicationFlow ([FLOW-18]).
 
 ```ts
 // src/features/ApplicationFeature/flows/ApplicationFlow/ApplicationFlow.ts
-import { Flow } from "@taeyoon0137/flow-react-navigation";
+import { createFlow } from "@taeyoon0137/flow-react-navigation";
 
 import { HomeFeature } from "@/features/HomeFeature";
 
-class ApplicationFlow extends Flow {
-  protected run() {
-    this.invoke(HomeFeature.HomeFlow);
-  }
-}
+const ApplicationFlow = createFlow(({ prepare }) => {
+  prepare(HomeFeature.HomeFlow).start();
+});
 
 export default ApplicationFlow;
 ```
@@ -521,32 +498,19 @@ export * from "./ApplicationFlow";
 
 ```ts
 // src/features/ApplicationFeature/ApplicationFeature.ts
-import { Feature } from "@taeyoon0137/flow-react-navigation";
+import { createFeature } from "@taeyoon0137/flow-react-navigation";
 
 import * as flows from "./flows";
 import * as screens from "./screens";
 
-const ApplicationFeature = Feature.from(flows, screens);
+const ApplicationFeature = createFeature({ flows, screens });
 
 export default ApplicationFeature;
 ```
 
 ```ts
-// src/features/ApplicationFeature/ApplicationFeature.type.ts
-import type * as flows from "./flows";
-
-type ApplicationFlows = typeof flows;
-
-// Module augmentation
-declare module "@taeyoon0137/flow-react-navigation" {
-  interface FlowList extends ApplicationFlows {}
-}
-```
-
-```ts
 // src/features/ApplicationFeature/index.ts
 export { default as ApplicationFeature } from "./ApplicationFeature";
-export type * from "./ApplicationFeature.type";
 export * from "./flows";
 ```
 
@@ -558,7 +522,7 @@ export { HomeFeature } from "./HomeFeature";
 
 ### 6. Connect the root navigation to the Flows
 
-Call `createFlowNavigation(AppStack)` once at module scope and render the returned component at the root of the app. For a static navigator, the function calls `createStaticNavigation` internally. It also accepts an existing navigation component. When it first mounts, it invokes the Flow passed to `application` once, before it renders the container. From then on, it tracks which Flow Execution owns each route. See [Which Flow owns a screen](#which-flow-owns-a-screen) for how a new route gets its owner. When the user leaves a Flow's last route and the Flow has no code running and no invoked Flow still running, the Flow ends ([Back navigation and Cancellation](#back-navigation-and-cancellation)).
+Call `createFlowNavigation(AppStack)` once at module top level and render the result at the app's root. When you pass a static navigator, the function calls `createStaticNavigation` internally. It also accepts a navigation component you already built in an existing app. On first mount, before rendering the container, this component calls the `application` Flow once. After that, routes and Flow executions stay in sync. A new route's owner follows the rules in [Which Flow owns a screen](#which-flow-owns-a-screen). When the user leaves a Flow's last route and that Flow has no running code and no unfinished child Flow, the Flow ends ([Back navigation and Cancellation](#back-navigation-and-cancellation)).
 
 ```tsx
 // src/apps/App/App.tsx
@@ -576,7 +540,7 @@ const App = () => {
 export default App;
 ```
 
-Use the name registered by your native target in place of `Notes`. For Expo, see the [sample entry](../../examples/journal/src/index.ts).
+`Notes` below must match the name registered in the native app. In Expo, register it as the [sample entry point](../../examples/journal/src/index.ts) does.
 
 ```ts
 // src/apps/App/index.ts
@@ -615,9 +579,9 @@ import { AppContainer } from "./apps";
 AppRegistry.registerComponent("Notes", () => AppContainer);
 ```
 
-The component you get back takes the props of the component it wraps, such as `theme`, `linking`, `fallback`, `onReady`, and `onStateChange`, and passes them on. `onReady` and `onStateChange` are called after the Flows have seen the routes. It doesn't take `ref`, because it connects its own. Omit both `linking` and `onLink` to turn off deep links. See [Deep links](#deep-links) for how to use them.
+The returned component forwards the props of the component it wraps (`theme`, `linking`, `fallback`, `onReady`, `onStateChange`, and so on). `onReady` and `onStateChange` are called after the Flow has checked the routes. `ref` is not accepted because this component wires it itself. If you omit both `linking` and `onLink`, deep links are off. See [Deep links](#deep-links) for how to use them.
 
-Apps with the dynamic configuration pass React Navigation's `NavigationContainer` and put their navigator inside as children. TypeScript checks screen names in `linking.config` against `RootStackParamList` too.
+An app that uses dynamic configuration passes React Navigation's `NavigationContainer` and places the navigator as a child. Screen names in `linking.config` are also checked against `RootStackParamList`.
 
 ```tsx
 // src/apps/App/App.tsx (dynamic configuration)
@@ -642,26 +606,26 @@ export default App;
 
 ### 7. Try it out
 
-When you open the app, `ApplicationFlow` invokes `HomeFlow`, which replaces the launch screen with the home screen.
+When the app opens, `ApplicationFlow` calls `HomeFlow`, and `HomeFlow` turns the launch screen into the home screen.
 
-- **Tap Write.** `HomeFlow` invokes `NoteComposeFlow`, which opens the sheet.
-- **Tap Save.** `NoteComposeFlow` produces a Completion, and the `onCompleted` Handler in `HomeFlow` opens the note screen. With `release: true`, the runtime removes the sheet's route only after it delivers the Completion.
-- **Dismiss the sheet without saving.** Once the sheet's route leaves the navigation state, `NoteComposeFlow` has no screens left. It hasn't produced an Outcome, so it ends with a Cancellation. The Cancellation Handler in `HomeFlow` runs, leaving you on the home screen.
+- **Press Write.** `HomeScreen` starts `NoteComposeFlow`, and `NoteComposeFlow` opens the sheet.
+- **Press Save.** `onSave` completes `NoteComposeFlow`, and `onCompleted` opens the note screen. Then `complete.release` removes the sheet route.
+- **Dismiss the sheet without saving.** When the sheet route leaves the navigation state, `NoteComposeFlow` has no screens left. It never produced a result, so it ends as Cancelled, the Cancellation handler runs, and the user stays on home.
 
 ## App-wide configuration
 
-Configure these behaviors in one place so you don't have to update each call site.
+Decide the following in one place for the whole app rather than editing each place that uses them.
 
-| Concern | Where to configure it | Effect |
+| What | Where | Effect |
 | --- | --- | --- |
-| Startup Flow | Root navigation's `application` prop | The selected Flow becomes the ApplicationFlow, the root of the app. |
-| Error reporting | Root navigation's `onError` prop | Receives errors from code the runtime runs. |
-| Abnormal app termination | Root navigation's `onApplicationTerminated` prop | Receives any Failure that reaches the ApplicationFlow and goes unhandled. |
-| Screen groups | `groups: features` in `AppStack` | Registers the screens exported by each Feature. |
-| Presentation | Stack or Feature `screenOptions` and screen `options` | Applies shared defaults and individual screen overrides. |
-| Kinds of Failures | Public barrel in `src/failures/` | Gives each Failure a consistent meaning and value type across the app. |
-| Unhandled Failures and Crashes | Handlers in the ApplicationFlow | Handles Failures that reach the ApplicationFlow. |
-| External entry | `onLink` or a long-lived subscription | Native URLs go through `onLink`. A Flow can also subscribe to push notifications and invoke the appropriate Flow. |
+| The Flow the app starts | `application` on the root navigation | Becomes the ApplicationFlow, the root of the app. |
+| Error reporting | `onError` on the root navigation | Receives errors from code the runtime executes. |
+| Abnormal app termination | `onApplicationTerminated` on the root navigation | Receives a Failure that rose to the ApplicationFlow unhandled. |
+| Screen groups | `groups: features` in `AppStack` | Registers the screens each Feature exports together. |
+| Screen presentation | `screenOptions` on the stack or a Feature, and a screen's `options` | Applies shared options; each screen changes only what it needs. |
+| Kinds of Failure | The public barrel of `src/failures/` | A Failure's meaning and value shape are the same across the app. |
+| Unhandled Failures and Crashes | Handlers in the ApplicationFlow | Handle Failures that reach the ApplicationFlow. |
+| External entry | `onLink` or a long-lived subscription | A native link calls the target Flow from `onLink`; a push notification calls it from the Flow that subscribed. |
 
 ### Root navigation props
 
@@ -689,23 +653,23 @@ const App = () => {
 export default App;
 ```
 
-- `application` takes a Flow class that requires no input. The component reads it once on mount. Later changes do not start a new execution. Unmounting the root releases the execution tree and its subscriptions.
-- `onError` receives errors thrown by `run()`, an Outcome Handler, or a callback created with `this.action`, including rejections of promises they return. The `flow` field is the `name` of the Flow that threw the error. That Flow produces a Crash (`Failure.Crashed`) with the error as its value ([FLOW-20]). So `onError` only reports, and the runtime doesn't rethrow the error. If you omit `onError`, the error is available only through the Crash.
-- `onApplicationTerminated` receives any Failure the ApplicationFlow leaves unhandled. By the time the callback runs, the app has terminated ([FLOW-19], [COMP-15]). If you omit this prop, an `ApplicationTerminatedError` is thrown outside the runtime's call stack.
-- You can change either callback on each render. The root navigation always calls the latest version.
+- Pass `application` a Flow that takes no input. It is read only on first mount, and passing a different Flow on a later render does not restart anything. When the root unmounts, the previous execution tree and subscriptions are cleaned up.
+- `onError` receives errors thrown by entry points and result handlers, including rejections of promises they return. `flow` is the `name` of the Flow that threw. That Flow emits a Crash (`Failure.Crashed`) carrying the error as its value ([FLOW-20]). So `onError` only reports; the runtime does not rethrow the error. Without `onError`, the error survives only as the Crash.
+- `onApplicationTerminated` receives a Failure the ApplicationFlow did not handle. When one arrives, the app is over ([FLOW-19], [COMP-15]). Without this prop, an `ApplicationTerminatedError` is thrown outside the runtime's call stack.
+- Both callbacks may change on every render. The root navigation always calls the latest ones it received.
 
 ### Screen registration and shared options
 
-Set individual [screen options](https://reactnavigation.org/docs/screen-options/) directly on the component, as in `NoteComposeScreen.options`. `Feature.from` registers each screen with its options. Add `screenOptions` to apply common settings to every screen in the group.
+Put only the [presentation options](https://reactnavigation.org/docs/screen-options/) that differ per screen on the component, as in `NoteComposeScreen.options`. `createFeature` registers screens and options together. To apply the same options to every screen in a group, add `screenOptions`.
 
 ```ts
 // src/features/HomeFeature/HomeFeature.ts
-import { Feature } from "@taeyoon0137/flow-react-navigation";
+import { createFeature } from "@taeyoon0137/flow-react-navigation";
 
 import * as flows from "./flows";
 
 const HomeFeature = {
-  ...Feature.from(flows),
+  ...createFeature({ flows }),
   screenOptions: { headerBackButtonDisplayMode: "minimal" },
 } as const;
 
@@ -714,7 +678,7 @@ export default HomeFeature;
 
 ### Share Failure codes
 
-Define a subclass of `Failure` for each kind of Failure ([FLOW-7]). The type argument specifies the type of value the Failure carries. Omit it if the Failure carries no value. Set `code` explicitly to give the Failure a stable name in logs and error messages, since minifiers can rename classes. Import the same Failure class across Flows to keep its meaning and value type consistent. This barrel exports `SessionExpired`, which carries no value, alongside two similarly defined Failures, `UploadRejected` (`{ reason: string }`) and `LockedOut` (`{ retryAfterSeconds: number }`).
+Call `Failure.define` once per failure kind ([FLOW-7]). The string is the diagnostic code. Import the same definition wherever that failure is handled. Supply the payload type after the definition.
 
 ```ts
 // src/failures/SessionExpired/SessionExpired.ts
@@ -725,11 +689,18 @@ import { Failure } from "@taeyoon0137/flow-react-navigation";
  *
  * The server ended the session. The user must sign in again.
  */
-class SessionExpired extends Failure {
-  readonly code = "SessionExpired";
-}
+const SessionExpired = Failure.define("SessionExpired");
 
 export default SessionExpired;
+```
+
+```ts
+// src/failures/UploadRejected/UploadRejected.ts
+import { Failure } from "@taeyoon0137/flow-react-navigation";
+
+const UploadRejected = Failure.define("UploadRejected")<{ reason: string }>;
+
+export default UploadRejected;
 ```
 
 ```ts
@@ -744,118 +715,123 @@ export * from "./UploadRejected";
 export * from "./LockedOut";
 ```
 
-A Flow can directly produce only the Failures it lists in `failures`. Passing an unlisted Failure to `fail` throws an error. Omit Cancellation (`Failure.Cancelled`) and Crash (`Failure.Crashed`) from the list because both are predefined ([FLOW-8], [FLOW-20]). A Handler matches a Failure by class, including subclasses. You can group related Failures under an intermediate class to handle them together.
+The keys of `failures` determine both `fail.UploadRejected({ reason })` and `onFailed: { UploadRejected: ({ reason }) => showToast(reason) }`. Named handlers receive the payload. The reserved keys `Cancelled` and `Crashed` handle cancellation and unexpected errors ([FLOW-8], [FLOW-20]). The reserved key `Failure` accepts the original instance of any failure. Put it last. To match a class that only bubbles from a descendant, use an ordered list of class handlers as shown below.
 
 ### Catch unhandled Failures and Crashes in the ApplicationFlow
 
-Unhandled Failures and Crashes from invoked Flows bubble ([COMP-14]). Those from Successor Flows stop at the parent ([COMP-7]). The ApplicationFlow receives only the Failures that reach it. Leaving one unhandled ends the app ([COMP-15]).
+An invoked Flow's Failures and Crashes bubble up when no handler exists ([COMP-14]). A Successor Flow's Failures and Crashes stop at its parent ([COMP-7]). The ApplicationFlow receives only Failures that reach it, and the app ends if it does not handle them ([COMP-15]).
 
 ```ts
 // src/features/ApplicationFeature/flows/ApplicationFlow/ApplicationFlow.ts
-import { Failure, Flow } from "@taeyoon0137/flow-react-navigation";
+import { createFlow, Failure } from "@taeyoon0137/flow-react-navigation";
 
 import { SessionExpired } from "@/failures";
 import { ErrorFlow } from "../ErrorFlow";
 import { MainFlow } from "../MainFlow";
 
-class ApplicationFlow extends Flow {
-  protected run() {
-    this.invoke(MainFlow, {
-      // Handle failures that reach this invocation, including Crashes.
-      onFailed: [
-        SessionExpired.handle(() => this.restart()),
-        Failure.Crashed.handle(() => this.invoke(ErrorFlow, { input: { code: "Unexpected" } })),
-        Failure.handle((failure) => this.invoke(ErrorFlow, { input: { code: failure.code } })),
-      ],
-    });
-  }
-}
+const ApplicationFlow = createFlow(({ prepare, restart }) => {
+  prepare(MainFlow, {
+    // Handle failures that reach this invocation, including Crashes.
+    onFailed: [
+      SessionExpired.handle(restart),
+      Failure.Crashed.handle(() => prepare(ErrorFlow).start({ code: "Unexpected" })),
+      Failure.handle((failure) => prepare(ErrorFlow).start({ code: failure.code })),
+    ],
+  }).start();
+});
 
 export default ApplicationFlow;
 ```
 
-- The runtime checks Handlers in array order and runs only the first match. Put `Failure.handle(...)` last because it matches every Failure.
-- `this.restart()` requests a Restart. The runtime discards all running Flows, restores the container to its initial state, and starts the ApplicationFlow again ([COMP-10]).
-- Any Failure that still goes unhandled terminates the app and goes to `onApplicationTerminated`.
+- Handlers are checked in array order, and only the first match runs. `Failure.handle(...)` matches every Failure, so put it last.
+- `restart()` restarts the app from the beginning. It discards every running Flow, returns the container to its initial state, and runs the ApplicationFlow again ([COMP-10]).
+- A Failure not handled here also ends the app and goes to `onApplicationTerminated`.
 
 ## Working with React Navigation
 
-React Navigation decides whether to reuse a route or create one. This package connects each new route to a Flow Execution and removes the route when the execution releases the screen. Set `onLink` to send external URLs to Flows.
+React Navigation decides whether to reuse an existing route or create a new one. This package attaches a new route to a Flow execution and removes the route when the execution releases the screen. To send an external URL to a Flow, specify `onLink`.
 
 ### Which Flow owns a screen
 
-Each route in the navigation state belongs to one Flow Execution ([ACT-1]). The package determines ownership when the route first appears in the navigation state. Updating params on the same route key preserves the owner.
+Every route in the navigation state belongs to one Flow execution ([ACT-1]). A screen's owner is decided when its route first appears in the navigation state. If only the params of the same key change, the owner stays.
 
-1. When a Flow creates a new route through `this.navigation`, that Flow owns the route.
-2. When a screen opens a route directly through React Navigation, for example with `useNavigation` or `Link`, the new route belongs to the same Flow as the immediately preceding route in that navigator.
-3. If there is no preceding route, the new route belongs to the same Flow as the route that contains the navigator. This applies to the first route in a nested navigator.
-4. If none of these rules apply, the route belongs to an execution of `ForeignFlow`, which this package provides. This covers the initial route the container renders, the first route `linking` opens from a URL, routes restored with `initialState`, and existing screens not yet moved into Flows. The route joins the Live `ForeignFlow` Execution if there is one; otherwise the ApplicationFlow invokes a new one for it.
+1. A route newly created through a Flow's `navigation` belongs to that Flow.
+2. A route a screen opens by using React Navigation directly, such as `useNavigation` or `Link`, belongs to the same Flow as the route immediately before it in the same navigator.
+3. A route with no previous route belongs to the same Flow as the route that holds its navigator. The first route of a nested navigator is this case.
+4. A route that fits none of these belongs to an execution of the package's internal `ForeignFlow`. Examples are the initial route the container first renders, the first route `linking` opens from a URL, a route restored through `initialState`, and an existing screen not yet moved to Flows. If a live `ForeignFlow` execution exists, the route belongs to it; otherwise it belongs to a new execution the ApplicationFlow calls.
 
-A route React Navigation's `linking` opens from a URL wasn't opened by a Flow either, so rule 2 or 3 applies to it. If the preceding route or the route that contains the navigator belongs to a Flow, the new route belongs to that Flow; if it belongs to `ForeignFlow`, so does the new route. A route a screen opens directly from the initial route also belongs to `ForeignFlow`, by rule 2. If a Flow navigates through `this.navigation` right after a screen opens a route, the screen's route still follows rule 2; it doesn't belong to that Flow. A route created with `preload` gets its owner when it enters the navigator's `routes`. If the screen renders earlier, `useFlow` may be unable to find its owner.
+A route that React Navigation's `linking` opens from a URL was not opened by a Flow either, so it follows rule 2 or 3. If the previous route or the route holding the navigator belongs to a Flow, the route belongs to that Flow; if it belongs to `ForeignFlow`, so does the route. A route a screen opens directly from the initial route also belongs to `ForeignFlow` under rule 2. Even if a Flow navigates through `navigation` right after the screen opens a route, the route the screen opened does not belong to that Flow and follows rule 2. A route created ahead of time with `preload` gets its owner when it enters the navigator's `routes`. Rendering its screen before then may leave `useFlow` unable to find an owner.
 
-A screen that belongs to `ForeignFlow` can get that execution with `useFlow(ForeignFlow)` and invoke other Flows through it. This is how screens not yet moved into Flows invoke Flows (see [Adding Flows to an existing app](#adding-flows-to-an-existing-app)). Before the first render the ApplicationFlow invokes `ForeignFlow` to wait for the first unowned route. When its last route is gone and it has no pending work or child Invocations, it ends without an Outcome and produces a Cancellation. The ApplicationFlow handles this Cancellation by preparing a new execution for future screens. If a Flow invokes `ForeignFlow` itself, that execution receives no route, so it ends right away with a Cancellation. Any Failure of `ForeignFlow` other than a Cancellation goes up to the ApplicationFlow and terminates the app ([COMP-15]).
+An app never imports `ForeignFlow`. A screen that belongs to `ForeignFlow` calls Flows with `useFlow(Target)` like any other screen. This is the passage through which a screen not yet moved to Flows calls a Flow ([Adding Flows to an existing app](#adding-flows-to-an-existing-app)). The ApplicationFlow calls `ForeignFlow` before the first render so that it waits for the first route. When the last route of this execution is gone and no work or child call is in progress, it ends without a result and emits a Cancellation. The ApplicationFlow receives this Cancellation and prepares a new execution for the next screens. Any Failure `ForeignFlow` emits other than Cancellation rises to the ApplicationFlow and ends the app ([COMP-15]).
 
-The ApplicationFlow starts before the container first renders. So the initial route's screen can call `useFlow(ForeignFlow)` on its first render. Calling `useFlow` on a screen while the ApplicationFlow isn't running, such as after the app has terminated, throws an error. After a Restart ([COMP-10]), the routes of the initial state are recreated as new routes and belong to a new `ForeignFlow` Execution.
+The ApplicationFlow starts before the container is first rendered. So a screen of the initial route can call `useFlow` on its first render. Calling `useFlow` from a screen when the ApplicationFlow is not running, such as after the app has ended, raises an error. After a restart ([COMP-10]), routes in the initial state are recreated as new routes and belong to a new `ForeignFlow` execution.
 
-The initial route belongs to `ForeignFlow` because no Flow opened it. Calling `navigate` again with the same name won't create a route. In React Navigation 7, `navigate` stays on the current screen if it already has focus. For this reason, avoid using a screen that a Flow opens as the initial route. As in [step 1](#1-register-the-screens), use a dedicated launch screen and have the first Flow replace it with `reset`.
+The initial route was not opened by a Flow, so it belongs to `ForeignFlow`. Calling `navigate` to the same name again does not create a new route: in React Navigation 7, `navigate` stays on the current screen if that screen already has focus. That is why a screen a Flow opens is not made the initial route. As in [step 1](#1-register-the-screens), a launch screen is the initial route and the first Flow replaces it with `reset`.
 
-A route keeps its Flow Execution Live as long as it remains in the navigation state ([ACT-6]). Navigation requests made through `this.navigation` wait until the container is ready. The Flow stays Live while a request is pending. If a pending request throws once the container is ready, the Flow produces a Crash and `onError` receives the error, just as if the Flow had navigated after the container was ready ([FLOW-20]). The other pending requests still run.
+While a route remains in the state, it keeps its Flow execution active ([ACT-6]). If a Flow navigates through `navigation` before the container is ready, the navigation is deferred until it is ready. The Flow does not end in the meantime. If a deferred navigation throws once the container is ready, the Flow emits a Crash exactly as if it had navigated after readiness, and `onError` receives the error ([FLOW-20]). The other deferred navigations still run.
 
 ### Screens a Flow did not open directly
 
-| Situation | Ownership and handling |
+| Situation | Screen ownership and handling |
 | --- | --- |
-| An initial or legacy screen owned by `ForeignFlow` starts a feature | Call `invoke` on the execution returned by `useFlow(ForeignFlow)`. Register Cancellation and Failure Handlers at the call site. |
-| A screen in a Flow opens an ordinary screen through the router | Ownership follows the preceding or enclosing route. The owner can be a Flow other than `ForeignFlow`. |
-| An external URL targets a Flow's internal screen | Validate the required input in [the link handler](#deep-links) and invoke the Flow at its entry point. |
-| A direct or restored route belongs to the wrong Flow | The library throws `FlowContractError` before passing `flow`. Exclude that screen from restoration and invoke the Flow with the required input. |
+| A new feature is called from an initial screen or an existing screen that belongs to `ForeignFlow` | Prepare it with `useFlow(Target)` and `start` it. Register Cancellation and Failure handlers when you start. |
+| A Flow screen opens an ordinary screen directly through the router | It follows the owner of the previous or parent route in the same navigator. It does not always belong to `ForeignFlow`. |
+| An external URL points to a Flow's internal screen | In `onLink` of [Deep links](#deep-links), check the input the contract needs and call the Flow from its beginning. |
+| An internal screen is opened or restored directly and the owner does not match | The library throws `FlowContractError` before passing the `flow` prop. Exclude that screen from restoration and call the Flow anew with the required input. |
 
-Existing screens that do not inherit an owner share one `ForeignFlow` Execution. An unhandled Failure from an invoked Flow causes `ForeignFlow` to fail and releases all of its screens. The ApplicationFlow handles Cancellation. Other Failures reaching it end the app ([COMP-15]). The [migration example](#adding-flows-to-an-existing-app) handles failures locally to keep the order screen open.
+Existing screens that inherit no owner share one `ForeignFlow` execution. If you do not handle a Failure received from a Flow they called, `ForeignFlow` fails and every screen belonging to that execution is released. The ApplicationFlow handles Cancellation. If another Failure reaches the ApplicationFlow, the app ends ([COMP-15]). The [existing-app example](#adding-flows-to-an-existing-app) handles the Failure at the call site so the order screen stays.
 
-### `this.navigation` and `useNavigation`
+### `navigation` and `useNavigation`
 
-| | `this.navigation` (in a Flow) | `useNavigation()` (in a screen) |
+| | `navigation` (inside a Flow entry point) | `useNavigation()` (inside a screen) |
 | --- | --- | --- |
-| When to use it | Open a screen owned by the Flow. The Flow decides what to show next. | Push a screen belonging to the same execution or call `setOptions` to change the header. |
-| Who owns the new route | The Flow that opened it | Checks the preceding route, the enclosing route, then `ForeignFlow`. |
-| After the Flow ends | Calling a method that changes routes (`navigate`, `push`, `replace`, `navigateDeprecated`, `preload`, `setParams`, `replaceParams`, `goBack`, `reset`, `dispatch`, or `resetRoot`) throws a `ReleasedError`. | React Navigation works as usual. |
+| Use it when | A Flow opens its own screens. The Flow decides what to show next. | A screen of the same execution is pushed on top of the current route, or `setOptions` changes the header. |
+| Owner of a new route | That Flow | Looked up in order: the previous route, the parent route, then `ForeignFlow`. |
+| After the Flow ends | Calling a method that changes routes (`navigate`, `push`, `replace`, `navigateDeprecated`, `preload`, `setParams`, `replaceParams`, `goBack`, `reset`, `dispatch`, `resetRoot`) raises `ReleasedError`. | Works as in React Navigation. |
 
-Don't open another Flow's screen directly by route name from the current screen. A valid route name and params do not guarantee that the route belongs to an execution of the intended Flow. If the owner does not match, the library throws an error before passing the `flow` prop. To start a different task, have the screen call a method on its own Flow. That Flow can then invoke the next Flow with `this.invoke`.
+The `flow` prop of a screen has no `navigation`. A screen uses `useNavigation()` and calls other Flows with `useFlow`.
 
-Calling `replace` or `reset` through the screen's `useNavigation()` can remove the current route, so the new route may inherit a different owner. Use the Flow’s `this.navigation.replace` or `this.navigation.reset` to preserve ownership when replacing screens.
+Do not open a screen owned by another Flow directly from a screen by route name. Even if the route and params pass type checking, nothing guarantees the new route belongs to the target Flow's execution. If the execution does not match, the library raises an ownership error before passing the `flow` prop. To go to a different feature, the screen calls that Flow with `useFlow`.
 
-When `navigate` reuses a route, that route keeps its owner even if its params change. For a separate payment screen per order, use `this.navigation.push("PaymentConfirm", { orderId })` as in the [payment example](#61-biometric-authentication). A stack can reuse a route when `getId` returns the same ID. Choose distinct IDs for independent executions. The binding preserves the router's navigation semantics.
+Calling `replace` or `reset` through a screen's `useNavigation()` removes the current route, and the new route may inherit a different owner. To replace a screen while keeping its owner, use the Flow's `navigation.replace` or `navigation.reset`.
+
+When `navigate` reuses an existing route, its owner stays even if the params change. To stack the same payment screen separately for each order, use `navigation.push("PaymentConfirm", { orderId })` as in the [payment example](#61-biometric-authentication). If the stack's `getId` returns the same value, an existing route may be reused, so choose IDs that match independent executions. This package does not change how the router navigates.
 
 ### Back navigation and Cancellation
 
-Except for the ApplicationFlow, a Flow Execution ends when none of the following remain ([FLOW-10]).
+A Flow execution other than the ApplicationFlow ends when none of the following three remains ([FLOW-10]).
 
-- Work in `run()`, an Outcome Handler, or a `this.action` callback, including the promises they return. Detached work in an ordinary method is not tracked.
-- Routes that belong to the Flow and are still in the navigation state.
-- Other Flows that this Flow invoked and that are still running.
+- A running entry point or result handler, including any promise it returns.
+- Its own routes remaining in the navigation state.
+- A Flow it called that has not ended.
 
-It makes no difference how the user removes a route. They can tap the back button in the header, swipe back on iOS, drag a sheet down, or press Back on Android. According to the React Navigation documentation, Android's Back button calls `goBack()`.
+Every way a user removes a route has the same result: the header back button, the iOS swipe, dragging a sheet down, and Android's back button (according to the React Navigation documentation, Android's back button calls `goBack()`). When a route leaves the state and none of the three remains, that Flow ends. A Flow that ends without ever producing a result is treated as Cancelled (`Failure.Cancelled`) and the Cancellation goes to the calling Flow's `onFailed` ([FLOW-8], [FLOW-14]).
 
-When the route leaves the navigation state, the Flow ends if nothing on the list remains. If the Flow has never produced an Outcome, the runtime treats it as having produced a Cancellation (`Failure.Cancelled`) and delivers it to the caller's `onFailed` Handlers ([FLOW-8], [FLOW-14]).
+### Work after a screen closes
 
-- If the user leaves one of several screens in a Flow, the Flow continues as long as another route remains.
-- A Flow that has produced a Completion receives no automatic Cancellation when its last screen closes. It ends once there is no remaining work or child Invocation.
-- Failure Handlers run after the failed Flow’s routes have been removed ([FLOW-13]). With `release: true`, `complete` calls the Completion Handler before removing routes ([ACT-9]). The runtime does not wait for an asynchronous Handler to finish. Calling `release()` on the invocation handle removes the routes of the invoked execution and its successors ([ACT-10]).
+Suppose a user saves a bookmark and immediately goes back. The write may continue, but it does not extend the owning Flow’s lifetime. If no route, child invocation, entry point or result handler remains, the execution ends. Late calls to `complete` and `fail` on that execution are ignored.
+
+Screen queries follow the existing [React Effect cleanup](https://react.dev/reference/react/useEffect) or [TanStack Query cancellation policy](https://tanstack.com/query/latest/docs/framework/react/guides/query-cancellation). When Flow removes a route and its component unmounts, React runs cleanup. [Navigating away](https://reactnavigation.org/docs/navigation-lifecycle/) may keep the previous screen mounted. Flow does not cancel requests or clear shared caches on blur. Transport cancellation depends on the client’s existing cancellation behavior.
+
+Independently invocable operations such as [post upload](#64-post-upload) can have their own Flow. In [payment](#61-biometric-authentication), `onCompleted` belongs to the caller even though it is declared inside the screen. Unmounting alone does not release an existing child call or its result handler.
+
+- Leaving one screen of a multi-screen Flow does not end the Flow while other routes remain.
+- A Flow that has already completed is not cancelled automatically when it leaves its last screen. It ends once no work or child call remains.
+- A Failure handler runs after the failed Flow's routes are removed ([FLOW-13]). With `release: true` on `complete`, the completion handler is called first and then the routes are removed ([ACT-9]). It does not wait for an asynchronous handler to finish. The call handle's `release()` removes the routes of the target execution and its Successors ([ACT-10]).
 
 ### Presentation and gesture options
 
-Use React Navigation's screen options to control presentation and gestures. This package adds no settings of its own. Several options in the [native stack documentation](https://reactnavigation.org/docs/native-stack-navigator/) affect how users can trigger a Cancellation.
+Presentation and gestures are set with React Navigation's screen options. This package decides none of them. Below are the options from the [native stack documentation](https://reactnavigation.org/docs/native-stack-navigator/) that matter for Cancellation.
 
-- `presentation` sets the presentation style. Choose from `card`, `modal`, `transparentModal`, `containedModal`, `containedTransparentModal`, `fullScreenModal`, and `formSheet`. According to the documentation, users can't dismiss a `fullScreenModal` with a gesture.
-- `gestureEnabled: false` disables gestures for dismissing the screen. The documentation lists this option as iOS only.
-- `headerBackVisible: false` or `headerShown: false` hides the back button in the header.
-- To disable the Android back button, use `BackHandler` in the screen to listen for `hardwareBackPress` and return `true` from the listener (see the [React Navigation documentation](https://reactnavigation.org/docs/custom-android-back-button-handling/)).
+- `presentation` is the presentation style. Choose from `card`, `modal`, `transparentModal`, `containedModal`, `containedTransparentModal`, `fullScreenModal`, and `formSheet`. According to the documentation, a `fullScreenModal` cannot be dismissed with a gesture.
+- `gestureEnabled: false` prevents dismissal by gesture. According to the documentation it is supported on iOS only.
+- `headerBackVisible: false` or `headerShown: false` hides the header back button.
+- Android's back button can be blocked by receiving `hardwareBackPress` from `BackHandler` in a screen and returning `true` ([React Navigation documentation](https://reactnavigation.org/docs/custom-android-back-button-handling/)).
 
-To protect unsaved changes, import `usePreventRemove` from this package. It takes the same arguments as React Navigation’s hook of the same name. The callback runs when a back action or an app-requested `reset` would remove this screen. Dispatch the original action if the user agrees to leave. Here the app provides the `confirmDiscard` dialog.
+Use React Navigation’s `usePreventRemove` on a registered screen. Confirm ordinary back actions and app resets, then dispatch the original action on acceptance.
 
 ```tsx
-import { useNavigation } from "@react-navigation/native";
-import { usePreventRemove } from "@taeyoon0137/flow-react-navigation";
+import { useNavigation, usePreventRemove } from "@react-navigation/native";
 
 // Inside the editor
 const navigation = useNavigation();
@@ -864,37 +840,38 @@ usePreventRemove(dirty, ({ data }) => {
 });
 ```
 
-The package skips the prompt when removing screens on Release with Completion, Failure, release of an Invocation, or Restart. The app never needs to inspect action types. The [sample editor](../../examples/journal/src/features/JournalFeature/components/Editor/hooks/useJournalDraft/useJournalDraft.ts) decides whether to save or discard a draft.
+Screens the package removes itself, through a release requested with a completion, a Failure, releasing a call, or a restart, do not wait for confirmation. The app does not need to inspect `RESET` itself. The [sample editor](../../examples/journal/src/features/JournalFeature/components/Editor/hooks/useJournalDraft/useJournalDraft.ts) decides whether to save or discard a draft.
 
-If another guard blocks a forced removal, the binding remounts the navigation container with the retained routes and queues navigation until ready. The binding disconnects the old container before invoking handlers. Until the replacement mounts, `isReady()` returns `false` and both `getRootState()` and `getCurrentRoute()` return `undefined`. Remounting can reset component-local state. Persist important changes outside the screen.
+If other leave-prevention code blocks a forced release, the container is remounted with the routes to keep, and the next navigation is held until it is ready. The old container disconnects before the handler is called. Until it is remounted, `isReady()` is `false` and `getRootState()` and `getCurrentRoute()` return `undefined`. Local component state in other screens may also reset, so save anything you need to keep.
 
 ### Type registration
 
-The library flattens the per-Flow `ScreenList` into [React Navigation](https://reactnavigation.org/docs/typescript/)’s global `ReactNavigation.RootParamList`. The `RootNavigator` the app registers in [step 1](#1-register-the-screens) supplies the navigator kind, screen options, and ordinary routes. The library exports `RootStackParamList` with the routes and params from both declarations.
+The library flattens each Flow's `ScreenList` and extends [React Navigation's](https://reactnavigation.org/docs/typescript/) global type `ReactNavigation.RootParamList`. The `RootNavigator` the app registers in [step 1](#1-register-the-screens) provides the real navigator kind, the screen options, and the types of ordinary screens. The library's exported `RootStackParamList` carries the routes and params of both declarations combined.
 
-- Extend `FlowList` with `typeof flows` once per Feature as shown in [step 4](#4-invoke-another-flow). Export new Flows from `flows/index.ts`. Flow names must be unique within the app.
-- Ordinary screens such as `Launch` also extend `ScreenParams` in their own type file, here `LaunchScreen.type.ts`. The ordinary screens passed as the second argument to `Feature.from` appear only in the stack.
-- Omitting a screen from `ScreenParams` produces a type error at `Feature.from`. Use `undefined` for no parameters and `NoteScreenParams | undefined` when the caller may omit the entire params object. Declaring a type without exporting its component creates no route.
-- `ScreenList["HomeFlow"]` includes only routes present in both HomeFlow’s screen barrel and `ScreenParams`. `Home` takes no params and `Note` requires `NoteScreenParams`. `FlowScreenProps<"HomeFlow", "Note">` determines the route name, `route.params` and execution type together. Reading a screen’s own props from the inferred root list while defining them creates a circular dependency.
+- Augment `FeatureList` once per app. Export new Features and Flows from their respective barrels.
+- Ordinary screens take standard React Navigation props. A screen with no inputs may omit props.
+- Declare `Note: NoteScreenParams` in `ScreenParams`, or use `Note: NoteScreenParams | undefined` for optional inputs. Routes exported without an input declaration default to `undefined`.
+- `ScreenList["HomeFlow"]` contains that Flow’s route parameters. Referencing the root map from a screen’s own parameter definition creates a cycle.
+- In `createFlow<{ input: Input; completed: Result }>()(options, entry)`, the first call fixes the payload types. The second infers screens, state, failures and successors. Omit unused fields. With neither payload, use `createFlow(options, entry)`. Use `FlowContextOf<typeof SomeFlow>` for a function receiving an existing Flow’s context.
 
-As in the [home screen](#3-access-the-flow-from-a-screen), call `const navigation = useNavigation();` and then `navigation.push("Note", { text: "Hello" })`. Omitting `text` or passing a number produces a type error. The same checks apply to `navigate` and `replace`. Autocomplete lists all root routes. To reach a different Flow’s screen, invoke that Flow.
+As in the [home screen](#3-call-a-flow-from-a-screen), get `const navigation = useNavigation();` and then call `navigation.push("Note", { text: "Hello" })`. Omitting `text` or passing a number is a type error. `navigate` and `replace` get the same checks. Autocomplete offers every route in the root. To go to a screen of another Flow, call that Flow.
 
-The library adds stack methods to the default return type of `useNavigation()` only when `RootNavigator` is a stack. The default describes a screen inside that root stack. Use `useNavigation<T>()` for methods specific to a nested navigator or to restrict routes to `ScreenList["HomeFlow"]`. Type declarations neither add methods at runtime nor change which Flow owns a route.
+The library gives `useNavigation()`'s default return type stack methods only when `RootNavigator` is a stack. This type is based on screens inside the root stack. To use a nested navigator's own methods, or to narrow routes with `ScreenList["HomeFlow"]`, specify a concrete type with `useNavigation<T>()` in that screen. A type declaration adds no methods at runtime and does not change a screen's owner.
 
 ### Deep links
 
-Decide which screens are valid entry points. A URL can open an existing notice screen directly. An internal post screen needs the state prepared by its Flow, even if a URL contains a post ID. Route old links to that screen through the Flow's entry point too ([COMP-16]).
+First decide whether it is acceptable to enter the screen itself. An existing notice screen can open directly from a URL, but an internal screen of a Flow that loads a post is not ready even when it receives only the post ID. Send the old address of such a screen to the Flow's entry point as well ([COMP-16]).
 
-| Incoming path | Behavior in this example |
+| Incoming address | What this example does |
 | --- | --- |
-| `/notice` | The router opens the registered ordinary screen. |
-| `/posts/42`, `/flows/posts/42` | Both invoke `PostViewFlow` with `{ postId: "42" }`. The Flow loads the post and opens its screen. |
-| `/posts`, `/flows/posts/` | Required input is missing. Keep the internal screen closed. |
-| Other paths | Pass paths outside the reserved namespaces to the router. |
+| `/notice` | An ordinary screen. The router opens it by its registered path. |
+| `/posts/42`, `/flows/posts/42` | Both call `PostViewFlow` with `{ postId: "42" }`. The Flow handles the lookup and the screen transitions. |
+| `/posts`, `/flows/posts/` | The required input is missing, so no internal screen opens. |
+| Any other address | Outside the paths the app reserves, it goes to the router. |
 
-`onLink(url, application)` runs before the router turns a native URL into a screen. `application` is the current ApplicationFlow Execution, including the typed methods defined on that class. Return `true` synchronously to consume the URL, or `false` to pass it to the router's `linking` configuration. Check the domain, path, and required input in your app. The router applies `prefixes` to URLs it receives. Without `linking`, returning `false` opens no screen. If `onLink` throws, `onError` receives the error with the ApplicationFlow's name and processing stops for that URL.
+`onLink(url, application)` is called before the router turns a native URL into a screen. `application` is the context of the current ApplicationFlow execution (`FlowContextOf<typeof ApplicationFlow>`), so `prepare`, `state`, `navigation`, and the rest are available. Returning `true` synchronously ends handling of this URL; returning `false` leaves it to the router's `linking`. The app itself checks the domain, the path, and the required input. `prefixes` applies to URLs passed to the router. If you omit `linking`, returning `false` opens no screen. If `onLink` throws, `onError` receives the error under the ApplicationFlow's name and handling of that URL ends.
 
-This example sets `NoticeScreen.linking = "notice"` for notices and handles post URLs in `onLink`. An unconditional `reset` to home at startup can replace a notice opened by the router. Decide when to preserve the initial route.
+In the example below, `NoticeScreen.linking = "notice"` specifies only the notice screen's address. Post addresses are handled by `onLink`. An unconditional `reset` to home at app start could also remove a notice screen the router opened, so decide first whether to keep the initial route.
 
 ```tsx
 // src/apps/App/App.tsx
@@ -926,9 +903,8 @@ const App = () => {
         // Accept the old screen URL and the current Flow URL at the same entry point.
         const postId = url.pathname.match(/^\/(?:flows\/)?posts\/([A-Za-z0-9_-]+)\/?$/)?.[1];
         if (postId) {
-          application.invoke(PostFeature.PostViewFlow, {
-            input: { postId },
-            onFailed: [Failure.Cancelled.handle(() => {})],
+          application.prepare(PostFeature.PostViewFlow).start({ postId }, {
+            onFailed: { Cancelled: Failure.Cancelled.ignore },
           });
           return true;
         }
@@ -943,41 +919,39 @@ const App = () => {
 export default App;
 ```
 
-- In this static example, set `NoticeScreen.linking = "notice"` only on ordinary screens such as `Notice`. In a dynamic setup, register only ordinary screens in `linking.config.screens`. Generating paths with `enabled: "auto"` may expose internal screens. If no routes need links, omit `linking` and pass only `onLink`.
-- The container reads the launch URL once. Subsequent URLs go through the same handler. A Flow started by a launch URL can request navigation before the container is ready. Its request waits for readiness. When startup is asynchronous, the ApplicationFlow decides when to invoke the target. The [sample app](../../examples/journal/src/features/ApplicationFeature/flows/ApplicationFlow/ApplicationFlow.ts) retains the last requested ID until the library signals readiness with a Completion. If a new URL reaches the app or router while the initial lookup is pending, the late startup URL is ignored.
-- Supply `linking.getInitialURL` and `linking.subscribe` to use a custom source. The default is React Native's [Linking](https://reactnative.dev/docs/linking). URLs excluded by `linking.filter` reach neither handler. Avoid subscribing to the same URLs again in the ApplicationFlow.
-- Omit `onLink` to pass `linking` through unchanged. Setting `linking.enabled` to `false` disables both paths. This example handles incoming native URLs. Internal `navigate` calls, `Link` components, and restored navigation state bypass the URL handler. Invoke the Flow to reach its internal screens.
-- Handle Cancellation in the ApplicationFlow when the user backs out of the post ([COMP-15]). Register additional Failure Handlers as needed. See [native deep linking setup](https://reactnavigation.org/docs/deep-linking/) to configure the app.
+- In the example's static configuration, only ordinary screens such as `Notice` get `NoticeScreen.linking = "notice"`. In dynamic configuration, register only ordinary screens in `linking.config.screens`. `enabled: "auto"`, which creates a path for every screen, can expose internal screens as well. If the router has no screens to handle, omit `linking` and pass only `onLink`.
+- The address that opened the app is read once per container. Addresses received while running go through the same handler. If the app or router receives a new address while the initial one is being read, the late initial address is ignored. Even when a Flow is started from the first address, navigation before the container is ready is deferred until it is. If there is asynchronous initialization, the ApplicationFlow decides when to call. The [sample app](../../examples/journal/src/features/ApplicationFeature/flows/ApplicationFlow/ApplicationFlow.ts) keeps the last ID received during initialization in the `state` it creates for each execution, and starts reading after it receives the completion saying the list is ready.
+- Specifying `linking.getInitialURL` and `linking.subscribe` uses those input sources. The default is React Native's [Linking](https://reactnative.dev/docs/linking). A URL excluded by `linking.filter` is handled by neither side. The ApplicationFlow does not subscribe to the same URL again.
+- If you omit `onLink`, `linking` is passed through unchanged. `linking.enabled: false` turns off URL handling on both sides. This example covers native URL entry. In-app `navigate`, `Link`, and restoring a saved navigation state do not go through the URL handler. Do not open a Flow-only screen directly; call its Flow.
+- The ApplicationFlow must handle Cancellation when the user leaves the reading screen ([COMP-15]). Register handlers suited to your service for other Failures. For how to open the app with a URL, see [native deep link setup](https://reactnavigation.org/docs/deep-linking/).
 
 ### Nested navigators
 
-Nested navigators such as tabs and drawers follow the rules in [Which Flow owns a screen](#which-flow-owns-a-screen).
+Nested navigators such as tabs or drawers also work. Ownership follows the rules in [Which Flow owns a screen](#which-flow-owns-a-screen).
 
-- When a Flow opens a route that contains a nested navigator, as in `this.navigation.navigate("Main", { screen: "Feed" })`, the Flow owns that route. It also owns the first route inside the navigator because that route has no predecessor.
-- In a tab navigator, each tab route after the first inherits ownership from the preceding route. All tabs therefore belong to the Flow that owns the route containing the tab navigator. Switching tabs doesn't change ownership.
-- If a different Flow needs to open a screen inside a nested navigator, have that Flow open it through `this.navigation`. Opening it directly from a screen gives ownership to the preceding route's Flow under rule 2.
-- Releasing a parent preserves nested screens owned by other executions. `ForeignFlow` holds the remaining navigator until its last nested screen is released.
-- If removing the routes of released Flow Executions leaves a nested navigator empty, the navigator loses its state. React Navigation then rebuilds it from its initial route.
-- If a Flow calls `navigate` to a tab that already exists in a tab navigator, only the focus moves to that tab and no new route is created. The tab route keeps its owner, and the Flow ends right away with a Cancellation because it has no screen. To have a Flow own the tab screens, have that Flow open a new route that contains the tab navigator, as in `this.navigation.navigate("Main", { screen: "Profile" })`.
-- Until the root sees the first nested screen, `useFlow` looks up the enclosing route through its parent navigator. If neither route has an identifiable owner, it raises `FlowContractError`.
+- When a Flow opens the route holding a nested navigator, as in `navigation.navigate("Main", { screen: "Feed" })`, that route belongs to the Flow. The first route inside it has no previous route, so it belongs to the same Flow.
+- The tab routes of a tab navigator follow one another, so all of them belong to the Flow of the route holding the tab navigator. Switching between tabs does not change ownership.
+- If a different Flow must open a screen inside a nested navigator, have that Flow open it through its `navigation`. Opening it directly from a screen follows rule 2 and belongs to the previous route's Flow.
+- Releasing a parent execution keeps child screens owned by another execution. `ForeignFlow` takes charge of the navigator containing those screens, and the navigator is removed when its last child screen is released.
+- A nested navigator emptied by removing a released execution's routes loses its state. React Navigation then rebuilds it from its initial route.
+- If a Flow `navigate`s to a tab that already exists in the tab navigator, only focus moves to that tab and no new route is created. That tab route keeps its original owner, and the Flow ends as Cancelled right away with no screen. To make a Flow own a tab screen, have it open a new route holding the tab navigator, such as `navigation.navigate("Main", { screen: "Profile" })`.
+- On the first render, before the root knows the nested screen, `useFlow` follows parent navigators to find the owner. If no owner is found from the screen or any parent route, `FlowContractError` is thrown.
 
 ## Adding Flows to an existing app
 
-If your app already uses React Navigation, you can migrate incrementally. Connect the root navigation to the Flows, then move one task at a time into a Flow. In this example, the app already has an order screen, and payment is the first task to move. `AppStackParamList` holds the existing order routes. For static configuration, pass the route’s entry from that list to `StaticScreenProps`. Use `useNavigation()` to access navigation.
+An app already using React Navigation need not move everything at once. Connect the root navigation to Flows, then move features to Flows one at a time. The example below moves payment first in an app that has order screens. `AppStackParamList` is the type of the existing order routes. In static configuration, pass `StaticScreenProps` the screen input taken from this type. Use `useNavigation()` when you need `navigation`.
 
-1. **Keep the existing screens.** The static configuration below retains `Orders` and `OrderDetail`. Register `RootNavigator` as in [step 1](#1-register-the-screens) and connect `createFlowNavigation(AppStack)` as in [step 6](#6-connect-the-root-navigation-to-the-flows). The ApplicationFlow opens no screens yet, so the initial order screen belongs to `ForeignFlow`.
-2. **Move one task into a Flow.** Put `PaymentFlow` and its screens from the [payment example](#61-biometric-authentication) in `PaymentFeature`. Export this Feature from `features/index.ts`. The group created by `Feature.from` registers the payment screens and supplies their execution.
-3. **Invoke the Flow from an existing screen.** The existing Pay button gets the execution with `useFlow(ForeignFlow)` and calls its `invoke` to invoke `PaymentFlow`.
-4. **Repeat.** Each step leaves fewer screens to migrate. Once you've moved them all, have the ApplicationFlow invoke the first Flow, and remove the screens that call `useFlow(ForeignFlow)`.
+1. **Keep the existing screens.** The static configuration below leaves `Orders` and `OrderDetail` as they are. Register `RootNavigator` as in [step 1](#1-register-the-screens) and connect `createFlowNavigation(AppStack)` as in [step 6](#6-connect-the-root-navigation-to-the-flows). The ApplicationFlow opens no screen, so the initial order screen belongs to `ForeignFlow`.
+2. **Move one feature to a Flow.** Put the `PaymentFlow` and screens from the [payment example](#61-biometric-authentication) in `PaymentFeature` and export this Feature from `features/index.ts`. The group `createFeature` builds registers the payment screens and hands them their execution.
+3. **Call the Flow from an existing screen.** The existing pay button starts `PaymentFlow` with `start` on the call prepared by `useFlow(PaymentFeature.PaymentFlow)`.
+4. **Repeat.** Every feature you move shrinks the existing screens. Finally, change the ApplicationFlow so it calls the first Flow.
 
 ```ts
 // src/features/ApplicationFeature/flows/ApplicationFlow/ApplicationFlow.ts
-import { Flow } from "@taeyoon0137/flow-react-navigation";
+import { createFlow } from "@taeyoon0137/flow-react-navigation";
 
-class ApplicationFlow extends Flow {
-  // The order screens start under ForeignFlow.
-  protected run() {}
-}
+// The order screens start under ForeignFlow.
+const ApplicationFlow = createFlow(() => {});
 
 export default ApplicationFlow;
 ```
@@ -994,7 +968,7 @@ export type OrderDetailScreenProps = StaticScreenProps<AppStackParamList["OrderD
 // src/legacy/OrderDetailScreen.tsx
 import { Button } from "react-native";
 
-import { Failure, ForeignFlow, useFlow } from "@taeyoon0137/flow-react-navigation";
+import { useFlow } from "@taeyoon0137/flow-react-navigation";
 
 import { PaymentFeature } from "@/features/PaymentFeature";
 
@@ -1002,12 +976,10 @@ import type { OrderDetailScreenProps } from "./OrderDetailScreen.type";
 
 const OrderDetailScreen = ({ route }: OrderDetailScreenProps) => {
   // This route inherits the owner of the initial Orders screen.
-  const foreignFlow = useFlow(ForeignFlow);
-  const pay = () =>
-    foreignFlow.invoke(PaymentFeature.PaymentFlow, {
-      input: { orderId: route.params.orderId },
-      onFailed: [Failure.handle(() => {})], // back on the order screen either way
-    });
+  const paymentFlow = useFlow(PaymentFeature.PaymentFlow, {
+    onFailed: { Failure: () => {} }, // back on the order screen either way
+  });
+  const pay = () => paymentFlow.start({ orderId: route.params.orderId });
   return <Button title="Pay" onPress={pay} />;
 };
 
@@ -1033,7 +1005,7 @@ const AppStack = createNativeStackNavigator({
 export default AppStack;
 ```
 
-If you keep the dynamic configuration, connect your existing `NavigationContainer` as in [step 6](#6-connect-the-root-navigation-to-the-flows). Combine the existing order routes with the Feature routes and register this stack’s type as `RootNavigator`.
+An app that keeps dynamic configuration connects its existing `NavigationContainer` as in [step 6](#6-connect-the-root-navigation-to-the-flows). Add the new Feature's routes to the existing order routes. Register this stack's type as `RootNavigator`.
 
 ```ts
 // src/apps/AppStack/AppStack.type.ts (alongside AppStackParamList)
@@ -1041,6 +1013,13 @@ import type { StaticParamList } from "@react-navigation/native";
 import type * as features from "@/features";
 
 export type FeatureRoutes = StaticParamList<{ config: { groups: typeof features } }>;
+
+type Features = typeof features;
+
+// Module augmentation
+declare module "@taeyoon0137/flow-react-navigation" {
+  interface FeatureList extends Features {}
+}
 ```
 
 ```ts
@@ -1054,17 +1033,17 @@ const AppStack = createNativeStackNavigator<AppStackParamList & FeatureRoutes>()
 export default AppStack;
 ```
 
-With dynamic configuration, register each `Stack.Screen` in JSX. For example, pass `PaymentFeature.screens.PaymentConfirm.screen` as the `component` for `PaymentConfirm`. Passing the original component skips the ownership check and the `flow` prop. Read any screen options from the same group entry.
+In dynamic configuration, each `Stack.Screen` is registered directly in JSX. For example, pass `PaymentFeature.screens.PaymentConfirm.screen` as the `component` of `PaymentConfirm`. Passing the original component directly skips the ownership check and `flow` injection. Take each screen's options from the corresponding entry in the group as well.
 
-Keep these rules in mind during the migration.
+Keep the following in mind while migrating.
 
-- Handle every Failure from a Flow invoked from an existing screen. An unhandled Failure becomes a Failure of `ForeignFlow`, and every existing screen that belongs to `ForeignFlow` is removed. The ApplicationFlow handles Cancellation. If no screens remain, navigation returns to its initial state. Any other Failure goes up to the ApplicationFlow and terminates the app.
-- Don't open a Flow's screen directly by route name from an existing screen. The new route has no payment execution to inherit, so the ownership check fails.
-- If an existing `linking` path points to a screen you moved into a Flow, remove the path and take that URL by opening a Flow, as in [Deep links](#deep-links).
+- Always receive the Failures of a Flow called from an existing screen with handlers. An unhandled Failure becomes a Failure of `ForeignFlow`, and every existing screen belonging to `ForeignFlow` is removed. The ApplicationFlow handles Cancellation; if no screens remain at that point, navigation returns to its initial state. Any other Failure rises to the ApplicationFlow and ends the app.
+- Do not open a Flow's screen directly by route name from an existing screen. A screen opened that way cannot get the payment execution as its owner, so an error is raised when its ownership is checked.
+- If an existing `linking` path points to a screen you moved into a Flow, delete that path and receive the URL through a route that opens the Flow, as in [Deep links](#deep-links).
 
 ## Recommended folder structure
 
-The [sample app](../../examples/journal/README.en.md) keeps each Feature's Flows, screen registration and private components together. The following layout omits intermediate barrels and some files inside directories.
+The [sample app](../../examples/journal/README.md) keeps each Feature's Flows, screen registration, and internal components in one place. Some intermediate barrels and lower files are omitted in the tree below.
 
 ```text
 src/
@@ -1087,7 +1066,13 @@ src/
     ├── ApplicationFeature/
     │   ├── ApplicationFeature.ts
     │   ├── ApplicationFeature.type.ts
+    │   ├── utils/
+    │   │   ├── handleLink.ts
+    │   │   └── openEntry.ts
     │   ├── flows/ApplicationFlow/
+    │   │   ├── ApplicationFlow.ts
+    │   │   ├── ApplicationFlow.type.ts
+    │   │   ├── utils/
     │   │   └── screens/RecoveryScreen/
     │   └── screens/LaunchScreen/
     └── JournalFeature/
@@ -1120,14 +1105,14 @@ src/
                     └── utils/
 ```
 
-- Use `src/index.ts` as the only application entry. `AppContainer` configures the device environment and providers. `App` connects the ApplicationFlow and link handler to the navigator. `AppStack` combines each Feature’s screens and sets the stack’s shared options. `AppStack.type.ts` registers the navigator as `RootNavigator`.
-- Give each Feature a directory in `features/` and each Flow a directory under its Feature's `flows/`. Put the screens that each Flow opens in its `screens/` directory.
-- Only `JournalScreen` uses `EntryRow`, so it lives in `JournalScreen/components/`. Move a component to the Flow when multiple screens share it, to the Feature when multiple Flows share it, and to `src/` when multiple Features share it. Apply the same rule to hooks and utilities. Creation and editing share `Editor` in `JournalFeature/components/`. Only the editor uses `useJournalDraft`, so it lives in `Editor/hooks/`.
-- Each screen directory contains the implementation, type declarations, and barrel, as in `ComposeScreen.tsx`, `ComposeScreen.type.ts`, and `index.ts`. For a Flow-owned screen, put the props alias first, followed by the params type and the `declare module` block extending `ScreenParams`. Ordinary screens receive no `flow` prop. Place `// Module augmentation` immediately above each augmentation.
-- Define components as `const` arrow functions. Place types in the adjacent `Name.type.ts`, starting with the main type and documenting its properties.
-- End a class or component file with a separate `export default Name;` statement. The adjacent `index.ts` gives it its public name. Parent barrels use `export *` for the public modules they aggregate. A named export added to one of those modules needs no additional forwarding.
-- Put types shared by Flow contracts in the Feature's type file. For example, `JournalFeature.type.ts` defines `Entry`, the Completion value of `ComposeFlow` and the input of `EditFlow`. Callers use `import { JournalFeature, type Entry } from "@/features/JournalFeature"` for both. Keep storage formats and internal execution state within their respective units.
-- A Feature's public barrel exposes its Flows and public types. The root `features/index.ts` exports only the Features for `groups`. When invoking a Flow in another Feature, import from that Feature's barrel directly. Going through the root barrel would load the caller again.
+- `src/index.ts` is the app's only entry point. `AppContainer` handles the base setup such as the device environment and providers, and `App` connects the ApplicationFlow and the link handler to the navigator. `AppStack` combines each Feature's screens and sets the stack's shared options. `AppStack.type.ts` registers this navigator as `RootNavigator`.
+- Put a folder per Feature under `features/`, and a folder per Flow in its `flows/`. Each Flow's `screens/` holds the screens that Flow opens.
+- `EntryRow`, used by a single screen, lives in `JournalScreen/components/`. Move it to the Flow when several screens share it, to the Feature when several Flows share it, and to `src/` when several Features share it. Hooks and utilities follow the same rule. `Editor`, shared by writing and editing, lives in `JournalFeature/components/`, and `useJournalDraft`, used only by the editor, lives in `Editor/hooks/`.
+- Keep the component, `Name.type.ts`, and `index.ts` together. Declare props and any route inputs in the type file. Prefix root module augmentations with `// Module augmentation`.
+- Declare a Flow as `const Name = createFlow(...)` and export it with `export default Name;` at the bottom of the implementation file. Write components as `const` arrow functions. A unit's types live in `Name.type.ts` in the same folder, and describe the main type and the role of each property first.
+- The `export default` of an implementation file is named in the `index.ts` beside it. A parent barrel gathers public modules with `export *`, so adding a named export to a module already connected does not require editing the parent barrel.
+- Types shared by several Flows' contracts live in the Feature's type file. For example, `Entry`, which is both `ComposeFlow`'s completion value and `EditFlow`'s input, is defined in `JournalFeature.type.ts`. Outside code gets the feature and the type in one line: `import { JournalFeature, type Entry } from "@/features/JournalFeature"`. Storage formats and in-flight state stay inside their own unit.
+- Each Feature's public barrel exports its Flows and public types. The root `features/index.ts` exports only the Features that go into `groups`. When calling from another Feature, use the target Feature's barrel directly. Going through the whole barrel would also load the calling Feature again.
 
 ```ts
 // features/JournalFeature/flows/ComposeFlow/index.ts
@@ -1139,34 +1124,24 @@ export * from "./EditFlow";
 export * from "./JournalFlow";
 export * from "./ReadFlow";
 
-// features/JournalFeature/JournalFeature.type.ts
-import type * as flows from "./flows";
-
-type JournalFlows = typeof flows;
-
-// Module augmentation
-declare module "@taeyoon0137/flow-react-navigation" {
-  interface FlowList extends JournalFlows {}
-}
-
 // features/JournalFeature/index.ts
 export * from "./flows";
 export { default as JournalFeature } from "./JournalFeature";
 export * from "./JournalFeature.type";
 
 // features/JournalFeature/JournalFeature.ts
-import { Feature } from "@taeyoon0137/flow-react-navigation";
+import { createFeature } from "@taeyoon0137/flow-react-navigation";
 
 import * as flows from "./flows";
 
-const JournalFeature = Feature.from(flows);
+const JournalFeature = createFeature({ flows });
 
 export default JournalFeature;
 ```
 
 ## Examples
 
-These examples implement three cases from [Chapter 6 of the specification](../../docs/en/06-example.md). They omit imports, screen component details, and networking functions. They assume you've [defined the shared Failure codes](#share-failure-codes) and connected each Feature’s `flows` barrel to `FlowList`. Each screen extends `ScreenParams` in its type file and is exported through its Flow’s `screens` barrel.
+This is the code of the three use cases in [Chapter 6 of the specification](../../docs/en/06-example.md) ported to this package. Import statements, screen component details, and communication functions are omitted. Failure classes are assumed to be defined as in [Share Failure codes](#share-failure-codes). Register the Feature barrel in `FeatureList` and export each Flow’s screens from its screen barrel.
 
 ### 6.1 Biometric authentication
 
@@ -1183,18 +1158,12 @@ These examples implement three cases from [Chapter 6 of the specification](../..
  *
  * @see {@link BiometricAuthenticateFlow}
  */
-class FingerprintScanFlow extends Flow<{ reason: string }, Credential> {
-  static readonly screens = screens;
-
-  readonly failures = [NotEnrolled, LockedOut];
-
-  protected run() {
-    this.navigation.navigate("FingerprintScan", { reason: this.input.reason });
-  }
-
-  scanned = this.action((_, credential: Credential) => this.complete(credential, { release: true }));
-  lockedOut = this.action(() => this.fail(new LockedOut({ retryAfterSeconds: 30 })));
-}
+const FingerprintScanFlow = createFlow<{ input: { reason: string }; completed: Credential }>()(
+  { screens, failures: { NotEnrolled, LockedOut } },
+  ({ navigation, input }) => {
+    navigation.navigate("FingerprintScan", { reason: input.reason });
+  },
+);
 
 export default FingerprintScanFlow;
 
@@ -1216,8 +1185,8 @@ const FingerprintScanScreen = ({ flow: fingerprintScanFlow, route }: Fingerprint
   return (
     <Scanner
       reason={route.params.reason}
-      onScanned={fingerprintScanFlow.scanned}
-      onLockedOut={fingerprintScanFlow.lockedOut}
+      onScanned={(credential) => fingerprintScanFlow.complete.release(credential)}
+      onLockedOut={() => fingerprintScanFlow.fail.LockedOut({ retryAfterSeconds: 30 })}
     />
   );
 };
@@ -1237,19 +1206,15 @@ const scanFlows = { face: FacialScanFlow, fingerprint: FingerprintScanFlow, iris
  *
  * @see {@link FingerprintScanFlow} for fingerprint authentication.
  */
-class BiometricAuthenticateFlow extends Flow<{ reason: string }, Credential> {
-  readonly failures = [Unavailable];
-
-  protected async run() {
-    const method = await detectBiometricMethod(this.signal);
-    if (method === null) return this.fail(new Unavailable());
+const BiometricAuthenticateFlow = createFlow<{ input: { reason: string }; completed: Credential }>()(
+  { failures: { Unavailable } },
+  async ({ input, prepare, complete, fail }) => {
+    const method = await detectBiometricMethod();
+    if (method === null) return fail.Unavailable();
     // No onFailed: NotEnrolled, LockedOut, and Cancellation bubble to the caller.
-    this.invoke(scanFlows[method], {
-      input: { reason: this.input.reason },
-      onCompleted: (credential) => this.complete(credential),
-    });
-  }
-}
+    prepare(scanFlows[method], { onCompleted: complete }).start({ reason: input.reason });
+  },
+);
 
 export default BiometricAuthenticateFlow;
 
@@ -1261,47 +1226,30 @@ export * from "./flows";
 // src/features/AuthenticateFeature/AuthenticateFeature.ts
 import * as flows from "./flows";
 
-const AuthenticateFeature = Feature.from(flows);
+const AuthenticateFeature = createFeature({ flows });
 
 export default AuthenticateFeature;
 
 // src/features/PaymentFeature/flows/PaymentFlow/PaymentFlow.ts
-class PaymentFlow extends Flow<{ orderId: string }, { receiptId: string }> {
-  static readonly screens = screens;
-
-  protected run() {
-    this.navigation.push("PaymentConfirm", { orderId: this.input.orderId });
-  }
-
-  /** "Pay" on the confirm screen. */
-  pay = this.action(() => {
-    this.invoke(AuthenticateFeature.BiometricAuthenticateFlow, {
-      input: { reason: "Approve payment" },
-      onCompleted: this.payWith,
-      onFailed: [
-        LockedOut.handle(() =>
-          this.invoke(AuthenticateFeature.PasswordAuthenticateFlow, {
-            input: { reason: "Approve payment" },
-            onCompleted: this.payWith,
-            onFailed: [Failure.Cancelled.handle(() => {})], // stay on the confirm screen
-          }),
-        ),
-        Failure.Cancelled.handle(() => {}), // stay on the confirm screen
-      ],
-    });
-  });
-
-  private paymentStarted = false;
-
-  /** Only the first credential starts payment for this execution. */
-  private payWith = async (credential: Credential) => {
-    if (this.paymentStarted) return;
-    this.paymentStarted = true;
-    const receiptId = await requestPayment(this.input.orderId, credential, this.signal);
-    this.navigation.navigate("PaymentDone", { receiptId });
-    this.complete({ receiptId });
-  };
-}
+const PaymentFlow = createFlow<{ input: { orderId: string }; completed: { receiptId: string } }>()(
+  {
+    screens,
+    state: () => {
+      let started = false;
+      return {
+        busy: false,
+        beginPayment: () => {
+          if (started) return false;
+          started = true;
+          return true;
+        },
+      };
+    },
+  },
+  ({ navigation, input }) => {
+    navigation.push("PaymentConfirm", { orderId: input.orderId });
+  },
+);
 
 export default PaymentFlow;
 
@@ -1318,44 +1266,69 @@ declare module "@taeyoon0137/flow-react-navigation" {
 }
 
 // src/features/PaymentFeature/flows/PaymentFlow/screens/PaymentConfirmScreen/PaymentConfirmScreen.tsx
-const PaymentConfirmScreen = ({ flow: paymentFlow }: PaymentConfirmScreenProps) => {
-  return <Button title="Pay" onPress={paymentFlow.pay} />;
+const PaymentConfirmScreen = ({ flow: paymentFlow, route }: PaymentConfirmScreenProps) => {
+  const navigation = useNavigation();
+
+  // Only the first credential starts payment for this execution.
+  const payWith = async (credential: Credential) => {
+    if (!paymentFlow.state.beginPayment()) return;
+    paymentFlow.setState((state) => ({ ...state, busy: true }));
+    const receiptId = await requestPayment(route.params.orderId, credential);
+    navigation.navigate("PaymentDone", { receiptId });
+    paymentFlow.complete({ receiptId });
+  };
+
+  const reason = "Approve payment";
+  const passwordAuthenticateFlow = useFlow(AuthenticateFeature.PasswordAuthenticateFlow, {
+    onCompleted: payWith,
+    onFailed: { Cancelled: Failure.Cancelled.ignore },
+  });
+  const biometricAuthenticateFlow = useFlow(AuthenticateFeature.BiometricAuthenticateFlow, {
+    onCompleted: payWith,
+    onFailed: { Cancelled: Failure.Cancelled.ignore },
+  });
+
+  const pay = () => biometricAuthenticateFlow.start({ reason }, {
+    onFailed: [
+      LockedOut.handle(() => passwordAuthenticateFlow.start({ reason })),
+    ],
+  });
+
+  return <Button title="Pay" disabled={paymentFlow.state.busy} onPress={pay} />;
 };
 
 export default PaymentConfirmScreen;
 ```
 
-- `BiometricAuthenticateFlow` doesn't register `onFailed`, so `NotEnrolled`, `LockedOut`, and Cancellation bubble up to `PaymentFlow` unchanged ([COMP-14]).
-- Dismissing the fingerprint scan sheet ends `FingerprintScanFlow` with a Cancellation. The Cancellation passes through `BiometricAuthenticateFlow` to the Cancellation Handler in `PaymentFlow`, leaving the user on the payment confirmation screen.
-- The payment example delegates the choice of authentication method to `BiometricAuthenticateFlow`. A caller that requires a fingerprint can invoke `FingerprintScanFlow` directly, even from another Feature.
+- `BiometricAuthenticateFlow` registers no `onFailed`. So `NotEnrolled`, `LockedOut`, and Cancellation rise unchanged to the caller ([COMP-14]).
+- Dismissing the fingerprint sheet ends `FingerprintScanFlow` as Cancelled. The Cancellation passes through `BiometricAuthenticateFlow` to `PaymentFlow`'s Cancellation handler, and the user stays on the payment confirmation screen.
+- This payment example leaves even the choice of authentication method to `BiometricAuthenticateFlow`. A caller that needs fingerprint authentication can call `FingerprintScanFlow` directly from another Feature as well.
+- The payment request runs in the result handler of the `start` the screen opened, so the Promise the handler returns keeps the `PaymentFlow` execution that registered the handler alive until it settles.
 
 ### 6.3 Application startup
 
 ```tsx
 // src/features/ApplicationFeature/flows/ApplicationFlow/ApplicationFlow.ts
-class ApplicationFlow extends Flow {
-  protected run() {
-    this.invoke(ApplicationInitFlow, {
-      onFailed: [
-        SessionExpired.handle(() => this.restart()),
-        Failure.handle((failure) => this.invoke(ErrorBoundaryFlow, { input: failure })),
-      ],
-    });
-  }
-}
+const ApplicationFlow = createFlow(({ prepare, restart }) => {
+  prepare(ApplicationInitFlow, {
+    onFailed: [
+      SessionExpired.handle(restart),
+      Failure.handle((failure) => prepare(ErrorBoundaryFlow).start(failure)),
+    ],
+  }).start();
+});
 
 export default ApplicationFlow;
 
 // src/features/ApplicationFeature/flows/ApplicationInitFlow/ApplicationInitFlow.ts
-class ApplicationInitFlow extends Flow {
-  readonly successors = [ApplicationMainFlow];
-
-  protected async run() {
+const ApplicationInitFlow = createFlow(
+  { successors: { ApplicationMainFlow } },
+  async ({ complete, handoff }) => {
     await loadSettings();
-    await checkSession(this.signal);
-    this.complete(undefined, { handoff: { to: ApplicationMainFlow } });
-  }
-}
+    await checkSession();
+    complete(undefined, handoff.ApplicationMainFlow());
+  },
+);
 
 export default ApplicationInitFlow;
 
@@ -1363,7 +1336,7 @@ export default ApplicationInitFlow;
 import * as flows from "./flows";
 import * as screens from "./screens";
 
-const ApplicationFeature = Feature.from(flows, screens);
+const ApplicationFeature = createFeature({ flows, screens });
 
 export default ApplicationFeature;
 
@@ -1377,128 +1350,128 @@ const App = () => {
 export default App;
 ```
 
-- The `handoff` option on `complete` starts a Successor Flow as the current Flow produces a Completion ([COMP-5]). Only Flows listed in `successors` can be targets of a Handoff.
-- By default, a Successor Flow’s Completion has no receiver. To forward the Completion Handler, set `forwardCompletion: true` in `handoff` if the value types are compatible or supply a conversion function if they differ ([COMP-6]).
-- After the Handoff, `ApplicationMainFlow` is a child of `ApplicationFlow` in the Execution Tree. The Failure Handlers in `ApplicationFlow` therefore receive Failures from `ApplicationMainFlow`. `SessionExpired` restarts the app with `restart()`, and any other Failure is passed to `ErrorBoundaryFlow`.
+- `handoff.ApplicationMainFlow()` prepares a handoff. Pass it as the second argument to `complete` or `complete.release` on the same execution to start the successor ([COMP-5]). The runtime rejects a handoff prepared by another execution. Only targets declared in `successors` are available.
+- Successor completions have no receiver by default. With compatible payloads, use `handoff.NextFlow(input, { forwardCompletion: true })` to forward the completion handler. For different payloads, supply a conversion function in place of `true`. For a target without input, pass `undefined` before the options ([COMP-6]).
+- The handed-off `ApplicationMainFlow` is a child of `ApplicationFlow` in the execution tree. So this Flow's Failures are received by `ApplicationFlow`'s handlers. On `SessionExpired`, `restart()` restarts the app from the beginning, and any other Failure goes to `ErrorBoundaryFlow`.
 
 ### 6.4 Post upload
 
-The screen passes `onUpload={postUploadFlow.upload}` to the form. The form calls `onUpload(draft)`. Closing the last screen before starting the upload cancels the execution without a Handoff. Once the request starts, the returned promise keeps the execution Live even if the screen closes. Explicit Release signals the operation to abort. Only a successful upload hands off to `PostViewFlow`.
+The compose screen only starts `PostUploadFlow` from `onUpload`. The upload request belongs to `PostUploadFlow`'s entry point. The Promise the entry point returns is tracked automatically, so once the request has started the execution stays alive until the Promise settles, even if the screen closes. Only a successful upload hands off to `PostViewFlow`.
 
 ```ts
 // src/features/PostFeature/flows/PostUploadFlow/PostUploadFlow.ts
-class PostUploadFlow extends Flow<{ draft: Draft }, Post> {
-  static readonly screens = screens;
-
-  readonly failures = [UploadRejected];
-  readonly successors = [PostViewFlow];
-
-  protected run() {
-    this.navigation.navigate("PostCompose", { draft: this.input.draft });
-  }
-
-  /** "Upload" on the compose screen. */
-  upload = this.action(async (signal, draft: Draft) => {
-    const result = await uploadPost(draft, signal);
-    if (signal.aborted) return;
-    if (!result.ok) return this.fail(new UploadRejected({ reason: result.reason }));
-    this.complete(result.post, { release: true, handoff: { to: PostViewFlow, input: { postId: result.post.id } } });
-  });
-}
+const PostUploadFlow = createFlow<{ input: { draft: Draft }; completed: Post }>()(
+  { failures: { UploadRejected }, successors: { PostViewFlow } },
+  async ({ input, complete, fail, handoff }) => {
+    const result = await uploadPost(input.draft);
+    if (!result.ok) return fail.UploadRejected({ reason: result.reason });
+    complete(result.post, handoff.PostViewFlow({ postId: result.post.id }));
+  },
+);
 
 export default PostUploadFlow;
 
-// src/features/PostFeature/flows/HomeFlow/HomeFlow.ts
-class HomeFlow extends Flow {
-  static readonly screens = screens;
+// src/features/PostFeature/flows/HomeFlow/screens/PostComposeScreen/PostComposeScreen.tsx
+const PostComposeScreen = (_props: PostComposeScreenProps) => {
+  const postUploadFlow = useFlow(PostUploadFlow);
+  const postViewFlow = useFlow(PostViewFlow);
 
-  protected run() {
-    this.navigation.reset({ index: 0, routes: [{ name: "Home" }] });
-  }
-
-  /** "Write" on the home screen. */
-  write = this.action((_, draft: Draft) => {
-    this.invoke(PostUploadFlow, {
-      input: { draft },
+  const upload = (draft: Draft) => {
+    postUploadFlow.start({ draft }, {
       onCompleted: (post, { handedOff }) => {
         postStore.prepend(post);
         if (!handedOff) {
-          this.invoke(PostViewFlow, {
-            input: { postId: post.id },
-            onFailed: [Failure.Cancelled.handle(() => {})],
+          postViewFlow.start({ postId: post.id }, {
+            onFailed: { Cancelled: Failure.Cancelled.ignore },
           });
         }
       },
-      onFailed: [
-        UploadRejected.handle((failure) => showToast(failure.value.reason)),
-        Failure.Cancelled.handle(() => {}),
-      ],
+      onFailed: {
+        UploadRejected: ({ reason }) => showToast(reason),
+        Cancelled: Failure.Cancelled.ignore,
+      },
     });
-  });
-}
+  };
+
+  return <PostForm onUpload={upload} />;
+};
+
+export default PostComposeScreen;
+
+// src/features/PostFeature/flows/HomeFlow/HomeFlow.ts
+const HomeFlow = createFlow(
+  { screens },
+  ({ navigation }) => {
+    navigation.reset({ index: 0, routes: [{ name: "Home" }] });
+  },
+);
 
 export default HomeFlow;
 ```
 
-- The `handedOff` flag in the second argument to `onCompleted` tells you whether a Handoff occurred with the Completion. `postStore.prepend` updates the list observed by the home screen. On Handoff, the Successor Flow displays the post. `HomeFlow` invokes `PostViewFlow` directly only when there was no Handoff.
-- If child Invocations are still running, `release: true` releases them too. An explicit matching Handler takes priority over the default Handler for Cancellations caused by cleanup. To let a child continue, close only the relevant screens.
-- When the user goes back from `PostViewFlow`, the Cancellation goes to `HomeFlow`, its parent in the Execution Tree. The Cancellation Handler in `HomeFlow` runs, leaving the user on the home screen.
+- The `handedOff` property of the object `onCompleted` receives as its second argument says whether a handoff happened together with that completion. `postStore.prepend` updates the list the home screen subscribes to. If it handed off, the Successor Flow shows the post. Only when it did not hand off does the screen start `PostViewFlow` directly.
+- If the handing-off execution has child calls in progress, `release: true` also cleans them up. For the Cancellation that cleanup causes, a registered handler takes priority, and otherwise the default handler accepts it. To keep a child running, close only the screens you need instead of releasing everything.
+- Navigating back from `PostViewFlow` delivers a Cancellation to `HomeFlow`, its parent in the execution tree. `HomeFlow`'s Cancellation handler runs, and the user stays on home.
 
 ## Package source layout
 
-[`packages/core`](../core) in this repository implements the rules for Flow Invocation, Outcome delivery, and Termination. The build bundles that code into this package, so it's the only Flow package your app needs to install. The files below connect Flows to React Navigation.
+The execution rules for Flows (calling, result delivery, and deciding when to end) live in [`packages/core`](../core) in the same repository. This package bundles that code when it is built, so an app installs this package alone. Below are the parts that connect to React Navigation.
 
 ```text
 src
 ├── index.ts                         Public API
 ├── classes/
-│   ├── Feature/                     Collects screens and public Flows from the module
-│   ├── Flow/                        Flow with this.navigation and the FlowNavigation type
-│   ├── ForeignFlow/                 Owns routes without an opening or inherited Flow
-│   └── NavigationHost/              Associates routes with Flow Executions
+│   └── NavigationHost/              Connects routes to Flow executions
 │       └── functions/
 │           ├── bindNavigation.ts
 │           ├── navigationState.ts
 │           └── routeOwners.ts
 ├── components/
-│   └── ConnectedNavigationContainer/ Owns the host for one mounted application
+│   ├── ConnectedFlowScreen/         Subscribes to the current execution
+│   └── ConnectedNavigationContainer/ Keeps the host alive while the app is mounted
 ├── contexts/
-│   └── NavigationHostContext.ts     NavigationHost shared by useFlow and usePreventRemove
+│   └── NavigationHostContext.ts     The NavigationHost read by useFlow and useScreenNavigation
 ├── functions/
-│   └── createFlowNavigation.tsx     Connects the root navigation component to the Flows
+│   ├── createFeature.ts             Gathers screens and public Flows from barrels
+│   ├── createFlow.ts                Builds the entry and screen contexts without `this`
+│   ├── createFlowNavigation.tsx     Connects the root navigation component to Flows
+│   ├── flowContext.ts               Per-execution store of entry and screen contexts
+│   └── ForeignFlow.ts               Internal Flow for routes that inherit no owner
 ├── hooks/
-│   ├── useFlow/                     Returns the Flow Execution that owns the screen
+│   ├── useFlow/                     Prepares the Flow a screen calls
 │   ├── useFlowLinks/                Passes native URLs to the app's handler and the router
-│   └── usePreventRemove/            Distinguishes ordinary navigation from Release
-└── types/                           Defines screens, props, and global route types
+│   ├── useOwner/                    Finds the Flow execution a screen belongs to
+│   └── useScreenNavigation/            Tells ordinary leaving from execution release
+└── types/                           Defines per-Flow screens, props, and global route types
 ```
 
-The public API includes `Flow`, `ForeignFlow`, `Feature`, `Failure`, `createFlowNavigation`, `useFlow`, and `usePreventRemove`. The package also exports three error classes (`FlowContractError`, `ReleasedError`, and `ApplicationTerminatedError`) and the `FlowNavigationProps`, `FlowScreenProps`, `FlowList`, `ScreenList`, `ScreenParams`, and `RootStackParamList` types.
+The package exports `createFlow`, `createFeature`, `createFlowNavigation`, `useFlow` and `Failure`. Public types include `FlowNavigationProps`, `FlowContextOf`, `FlowScreenProps`, `FeatureList`, `FlowList`, `ScreenList`, `ScreenParams`, `RootStackParamList`.
 
 ## Rule mapping
 
-This table covers the rules implemented by this package. For the remaining rules, see the [rule mapping for `packages/core`](../core/README.en.md#rule-mapping). Paths are relative to `src/`.
+Only the rules this package owns are listed. The implementation locations of the other rules are in [the rule mapping of `packages/core`](../core/README.en.md#rule-mapping). Paths are relative to `src/`.
 
-| Rule | Location | Implementation |
+| Rule | Implementation | How it is implemented |
 | --- | --- | --- |
-| [FEAT-1], [FEAT-4] | `classes/Feature/` | Collects public Flow classes and builds a navigation group without starting an execution. |
-| [ACT-1] | `classes/NavigationHost/`, `classes/ForeignFlow/` | A route belongs to one Flow Execution. A Flow owns the routes it opens through `navigation`. A route opened directly from a screen takes the ownership of the preceding route or, with no preceding route, of the route that contains the navigator. Any other route belongs to the Live `ForeignFlow` Execution, or to a new one the ApplicationFlow invokes. |
-| [ACT-6] | `classes/NavigationHost/` | A route keeps its Flow Execution Live while it remains in the navigation state. A navigation request made before the container is ready also keeps the Flow Live until the request runs. |
-| [ACT-7], [ACT-9], [ACT-10] | `classes/NavigationHost/`, `hooks/usePreventRemove/` | Removes released routes with `resetRoot` and restores the remaining routes if removal is blocked. A navigator stays if another execution still needs a nested screen. |
-| [FLOW-8], [FLOW-14] | `classes/NavigationHost/` | Tells the runtime which routes the user removed. The runtime treats a Flow Execution that ends without an Outcome as having produced a Cancellation. |
-| [FLOW-10] | `classes/NavigationHost/` | Tells the runtime when a route leaves the navigation state, so that a Flow Execution left with nothing that keeps it Live terminates. A navigation request made before the container is ready, and the routes the body of `ForeignFlow` takes, are attached to their Flow Execution before its Termination is judged. |
-| [FLOW-13] | `classes/NavigationHost/` | Removes the routes of a Flow Execution that produced a Failure. |
-| [FLOW-18] | `components/ConnectedNavigationContainer/`, `classes/NavigationHost/`, `classes/ForeignFlow/` | Acts as the runtime environment and invokes the ApplicationFlow once, before it renders the container. The ApplicationFlow Execution invokes `ForeignFlow`, which takes the routes no Flow opened. |
-| [FLOW-20] | `classes/NavigationHost/` | If a navigation request held until the container is ready throws, that Flow Execution produces a Crash. |
-| [COMP-10] | `classes/NavigationHost/` | On Restart, restores the container to the state it was in when it became ready. The routes are recreated with new keys, so they belong to the new Execution Tree. |
-| [COMP-14] | `classes/NavigationHost/`, `classes/ForeignFlow/` | Registers only a Cancellation Handler when it invokes `ForeignFlow`. Any other Failure `ForeignFlow` produces therefore bubbles to the ApplicationFlow. |
-| [COMP-16] | `hooks/useFlowLinks/`, `classes/NavigationHost/` | `onLink` invokes the target Flow through the ApplicationFlow. The router handles direct entry to existing screens. |
+| [FEAT-1], [FEAT-4] | `functions/createFeature.ts` | Gathers public Flows and screens into a navigation group. Registering runs no Flow. |
+| [ACT-1] | `classes/NavigationHost/`, `functions/ForeignFlow.ts`, `hooks/useOwner/` | One route belongs to one Flow execution. A route opened through a Flow's `navigation` belongs to that Flow. A route a screen opens directly follows the previous route's owner, or the owner of the route holding the navigator when there is no previous route. Any other route belongs to the live `ForeignFlow` execution, or to a new execution the ApplicationFlow calls if none exists. |
+| [ACT-6] | `classes/NavigationHost/` | Routes and navigation queued before readiness keep their owner live. The binding does not track ordinary UI events or native calls. |
+| [ACT-7], [ACT-9], [ACT-10] | `classes/NavigationHost/`, `hooks/useScreenNavigation/` | Removes a released Flow execution's routes with `resetRoot`, and restores the remaining routes if the removal is refused. A navigator keeps existing while child screens of another execution remain. |
+| [FLOW-8], [FLOW-14] | `classes/NavigationHost/` | Notifies the runtime of routes the user removed. An execution that ends without a result counts as Cancelled. |
+| [FLOW-10] | `classes/NavigationHost/` | Tells the runtime when a route leaves the state, so a Flow execution with nothing holding it ends. A navigation requested before readiness, and routes the `ForeignFlow` body takes charge of, are attached to that execution before the decision to end is made. |
+| [FLOW-13] | `classes/NavigationHost/` | Removes a failed Flow execution's routes. |
+| [FLOW-15] | `functions/createFlow.ts`, `functions/flowContext.ts` | Creates `state` once per execution so the entry point and screens share the same value. |
+| [FLOW-18] | `components/ConnectedNavigationContainer/`, `classes/NavigationHost/`, `functions/ForeignFlow.ts` | As the execution environment, calls the ApplicationFlow once before the container is rendered. The `ForeignFlow` that takes routes no Flow opened is called by the ApplicationFlow execution. |
+| [FLOW-20] | `classes/NavigationHost/`, `functions/createFlow.ts` | If a navigation deferred before readiness throws, that Flow execution emits a Crash. |
+| [COMP-10] | `classes/NavigationHost/` | On restart, returns the container to its state at readiness. Routes are recreated with new keys so they belong to the new execution tree. |
+| [COMP-14] | `classes/NavigationHost/`, `functions/ForeignFlow.ts` | Registers only a Cancellation handler when calling `ForeignFlow`. So any other Failure `ForeignFlow` emits bubbles up to the ApplicationFlow. |
+| [COMP-16] | `hooks/useFlowLinks/`, `classes/NavigationHost/` | `onLink` calls the target Flow through the ApplicationFlow. Direct entry to an existing screen is left to the router. |
 
 ## Not implemented
 
-- **App-specific URL parsing and input validation.** Register ordinary screen paths in `linking` and parse Flow URLs in the app's `onLink`.
-- **Saving and restoring navigation state.** Restored routes belong to `ForeignFlow`. Flow Executions aren't restored.
-- **Tests.** There are no tests yet.
+- App-specific URL interpretation and input validation. Register ordinary screens' paths in `linking`, and interpret URLs that go to Flows in the app's `onLink`.
+- Saving and restoring navigation state. A restored route belongs to `ForeignFlow`, and Flow executions are not restored.
+- Tests. There are none yet.
 
 ## License
 

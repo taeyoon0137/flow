@@ -10,11 +10,12 @@ import { Failure, FlowContractError, FlowRuntime, ReleasedError } from "@taeyoon
 
 import { bindNavigation, containsRoute, routeOwners, withoutKeys, withoutRoutes } from "./functions";
 
-import type { NavigationAction, NavigationState, PartialState } from "@react-navigation/native";
-import type { AnyFlow, ApplicationFlowClass, FlowRuntimeOptions, ViewHost } from "@taeyoon0137/flow-core";
-import type { RootStackParamList } from "@/types";
-import type { FlowNavigation } from "../Flow";
-import type { ForeignFlow } from "../ForeignFlow";
+import { contextFor, contexts, isTerminated } from "@/functions/flowContext";
+
+import type { NavigationState, PartialState } from "@react-navigation/native";
+import type { AnyFlow, ApplicationFlow, FlowRuntimeOptions, ViewHost } from "@taeyoon0137/flow-core";
+import type { ForeignFlow } from "@/functions";
+import type { FlowNavigation, RootStackParamList } from "@/types";
 import type { HeldRouteChange, LinkHandler, NavigationHostInterface } from "./NavigationHost.type";
 
 /**
@@ -23,10 +24,10 @@ import type { HeldRouteChange, LinkHandler, NavigationHostInterface } from "./Na
  * Connects one react-navigation container to the Flows:
  *
  * - Each route belongs to one Flow Execution ([ACT-1]): the one that opened it through
- *   `this.navigation`. A route the user opens from a screen with react-navigation directly belongs
+ *   `navigation`. A route the user opens from a screen with react-navigation directly belongs
  *   to the route before it in the same navigator, or else to the route that holds the navigator.
  *   A route that takes no Flow from any of these belongs to the live ForeignFlow Execution, which
- *   the ApplicationFlow Execution invokes when none is live ([FLOW-18]). A route's Flow is fixed
+ *   the ApplicationFlow Execution starts when none is live ([FLOW-18]). A route's Flow is fixed
  *   when the route first appears.
  * - Every route keeps its Flow Execution live while it is in the navigation state ([ACT-6],
  *   [FLOW-10]). A route that leaves, by the back button, a gesture, or code, is reported, so an
@@ -87,11 +88,11 @@ class NavigationHost implements ViewHost, NavigationHostInterface {
   private readonly runtimeOptions: FlowRuntimeOptions;
 
   /**
-   * ### foreignFlowClass
+   * ### foreignFlowDefinition
    *
-   * `ForeignFlow`, invoked for the routes no Flow opened.
+   * `ForeignFlow`, started for the routes no Flow opened.
    */
-  private readonly foreignFlowClass: typeof ForeignFlow;
+  private readonly foreignFlowDefinition: typeof ForeignFlow;
 
   /**
    * ### owners
@@ -117,7 +118,7 @@ class NavigationHost implements ViewHost, NavigationHostInterface {
   /**
    * ### preparingForeignFlow
    *
-   * Distinguishes the host's pending fallback from an ordinary invocation of ForeignFlow.
+   * Distinguishes the host's pending fallback from an ordinary start of ForeignFlow.
    */
   private preparingForeignFlow = false;
 
@@ -131,7 +132,7 @@ class NavigationHost implements ViewHost, NavigationHostInterface {
   /**
    * ### navigations
    *
-   * The navigation of each Flow Execution that has read `this.navigation`.
+   * The navigation of each Flow Execution that has read `navigation`.
    */
   private readonly navigations = new WeakMap<AnyFlow, FlowNavigation>();
 
@@ -166,7 +167,7 @@ class NavigationHost implements ViewHost, NavigationHostInterface {
   /**
    * ### started
    *
-   * Whether the ApplicationFlow has been invoked; React may mount the container twice.
+   * Whether the ApplicationFlow has been started; React may mount the container twice.
    */
   private started = false;
 
@@ -191,16 +192,16 @@ class NavigationHost implements ViewHost, NavigationHostInterface {
    *
    * Creates the host of one container, with the runtime of the application's Flows.
    *
-   * @param foreignFlowClass - `ForeignFlow`. It is passed in rather than imported: `ForeignFlow`
-   *   extends `Flow`, which imports the host, so importing it here would make the modules import
+   * @param foreignFlowDefinition - `ForeignFlow`. It is passed in rather than imported: `ForeignFlow`
+   *   finds its host through `NavigationHost.of`, so importing it here would make the modules import
    *   each other.
    * @param remount - Restores only the retained routes if the router vetoed forced removal.
    */
   constructor(
-    foreignFlowClass: typeof ForeignFlow,
+    foreignFlowDefinition: typeof ForeignFlow,
     remount: (state: NavigationState | PartialState<NavigationState>) => void,
   ) {
-    this.foreignFlowClass = foreignFlowClass;
+    this.foreignFlowDefinition = foreignFlowDefinition;
     this.remount = remount;
     this.runtimeOptions = { host: this };
     this.runtime = new FlowRuntime(this.runtimeOptions);
@@ -224,11 +225,11 @@ class NavigationHost implements ViewHost, NavigationHostInterface {
   /**
    * ### start
    *
-   * Invokes the ApplicationFlow, once per host, even when React mounts the container twice.
+   * Starts the ApplicationFlow, once per host, even when React mounts the container twice.
    *
-   * @param application - The Flow class the application starts with. Later calls ignore it.
+   * @param application - The ApplicationFlow the application starts with. Later calls ignore it.
    */
-  start(application: ApplicationFlowClass): void {
+  start(application: ApplicationFlow): void {
     if (this.started) return;
     this.started = true;
     this.runtime.start(application);
@@ -246,9 +247,10 @@ class NavigationHost implements ViewHost, NavigationHostInterface {
    */
   handleLink(url: string, handler: LinkHandler): boolean {
     const root = this.runtime.rootFlow;
-    if (!root || root.signal.aborted) return true;
+    if (!root || isTerminated(root)) return true;
     try {
-      return handler(url, root);
+      // The handler is typed against the application the container was given; the root is that one.
+      return handler(url, contextFor(root));
     } catch (error) {
       this.runtime.reportError(error, root);
       return true;
@@ -264,8 +266,8 @@ class NavigationHost implements ViewHost, NavigationHostInterface {
     this.held = [];
     this.owners.clear();
     this.containers.clear();
+    this.firstRoute?.();
     this.foreignFlow = null;
-    this.firstRoute = undefined;
     this.initialState = undefined;
     this.recovering = undefined;
     this.runtime.dispose();
@@ -298,8 +300,8 @@ class NavigationHost implements ViewHost, NavigationHostInterface {
    */
   ownerOf(key: string): AnyFlow | null {
     const known = this.containers.has(key) ? this.foreignFlow : this.owners.get(key);
-    if (known) return known.signal.aborted ? null : known;
-    if (!this.navigationRef.isReady()) return this.foreignFlow?.signal.aborted ? null : this.foreignFlow;
+    if (known) return isTerminated(known) ? null : known;
+    if (!this.navigationRef.isReady()) return this.foreignFlow;
     const state = this.navigationRef.getRootState();
     return state ? (routeOwners(state, this.owners, this.containers, this.foreignFlow).get(key) ?? null) : null;
   }
@@ -310,7 +312,7 @@ class NavigationHost implements ViewHost, NavigationHostInterface {
    * Reserves the execution started by the host until the first unowned route arrives ([ACT-6]).
    *
    * @param foreignFlow - The execution offering to receive routes.
-   * @returns A promise for the first attachment, or nothing for an ordinary invocation.
+   * @returns A promise for the first attachment, or nothing for an ordinary start.
    */
   waitForRoute(foreignFlow: AnyFlow): Promise<void> | undefined {
     if (!this.preparingForeignFlow) return;
@@ -319,15 +321,13 @@ class NavigationHost implements ViewHost, NavigationHostInterface {
       /**
        * ### finish
        *
-       * Stops waiting when a route arrives or the pending execution is aborted ([ACT-6]).
+       * Stops waiting when a route arrives or the pending execution terminates ([ACT-6]).
        */
       const finish = () => {
-        foreignFlow.signal.removeEventListener("abort", finish);
         if (this.firstRoute === finish) this.firstRoute = undefined;
         resolve();
       };
       this.firstRoute = finish;
-      foreignFlow.signal.addEventListener("abort", finish, { once: true });
     });
   }
 
@@ -349,10 +349,10 @@ class NavigationHost implements ViewHost, NavigationHostInterface {
       if (!request) break;
       const { flow, holdKey, change } = request;
       try {
-        if (!flow.signal.aborted) this.changeRoutes(flow, change);
+        if (!isTerminated(flow)) this.changeRoutes(flow, change);
       } catch (error) {
-        if (!flow.signal.aborted) this.runtime.reportError(error, flow);
-        if (!flow.signal.aborted) flow.fail(new Failure.Crashed(error));
+        if (!isTerminated(flow)) this.runtime.reportError(error, flow);
+        if (!isTerminated(flow)) flow.fail(new Failure.Crashed(error));
       } finally {
         this.runtime.detachView(flow, holdKey);
       }
@@ -366,6 +366,23 @@ class NavigationHost implements ViewHost, NavigationHostInterface {
    */
   handleStateChange(): void {
     this.reconcile();
+  }
+
+  /**
+   * ### onTerminate
+   *
+   * Invalidates stale callbacks before running the entry cleanup ([ACT-10]).
+   *
+   * @param flow - The execution that ended.
+   */
+  onTerminate(flow: AnyFlow): void {
+    if (flow === this.foreignFlow) {
+      this.firstRoute?.();
+      this.foreignFlow = null;
+    }
+    const context = contexts.get(flow);
+    contexts.set(flow, null);
+    context?.cleanup?.();
   }
 
   /**
@@ -399,18 +416,23 @@ class NavigationHost implements ViewHost, NavigationHostInterface {
   }
 
   /**
-   * ### resumeRemoval
+   * ### isRemoving
    *
-   * Resumes a release past a removal guard. React Navigation copies the action for
-   * each guard and preserves its payload. An ordinary reset also goes through guards.
+   * React Navigation copies the action for each guard but preserves its payload.
    *
-   * @param action - The action received by the guard, including its visited routes.
-   * @returns Whether this host requested the removal and resumed it.
+   * @param action - The action seen by a beforeRemove listener.
+   * @returns Whether this is the host's synchronous removal of released routes.
    */
-  resumeRemoval(action: NavigationAction): boolean {
-    if (!this.removalTarget || action.type !== "RESET" || action.payload !== this.removalTarget) return false;
-    this.navigationRef.dispatch(action);
-    return true;
+  isRemoving(action: unknown): boolean {
+    return (
+      !!this.removalTarget &&
+      typeof action === "object" &&
+      action !== null &&
+      "type" in action &&
+      action.type === "RESET" &&
+      "payload" in action &&
+      action.payload === this.removalTarget
+    );
   }
 
   /**
@@ -475,7 +497,7 @@ class NavigationHost implements ViewHost, NavigationHostInterface {
    * @throws ReleasedError once `flow` has terminated.
    */
   private changeRoutes(flow: AnyFlow, change: () => void): void {
-    if (flow.signal.aborted) throw new ReleasedError(`${flow.name} has terminated; it can no longer navigate.`);
+    if (isTerminated(flow)) throw new ReleasedError(`${flow.name} has terminated; it can no longer navigate.`);
     if (this.recovering || !this.navigationRef.isReady()) {
       this.holdSequence += 1;
       const holdKey = `held:${this.holdSequence}`;
@@ -487,9 +509,9 @@ class NavigationHost implements ViewHost, NavigationHostInterface {
     // that they do not become routes of `flow`.
     this.reconcile();
     // Detaching the last route can terminate the requester or restart the application ([COMP-10]).
-    if (flow.signal.aborted) throw new ReleasedError(`${flow.name} has terminated; it can no longer navigate.`);
+    if (isTerminated(flow)) throw new ReleasedError(`${flow.name} has terminated; it can no longer navigate.`);
     change();
-    if (!flow.signal.aborted) this.reconcile(flow);
+    if (!isTerminated(flow)) this.reconcile(flow);
   }
 
   /**
@@ -525,12 +547,14 @@ class NavigationHost implements ViewHost, NavigationHostInterface {
    */
   private prepareForeignFlow(): void {
     const root = this.runtime.rootFlow;
-    if (!root || root.signal.aborted || (this.foreignFlow && !this.foreignFlow.signal.aborted)) return;
+    if (!root || isTerminated(root) || this.foreignFlow) return;
     this.preparingForeignFlow = true;
     try {
-      root.invoke(this.foreignFlowClass, {
-        onFailed: [Failure.Cancelled.handle(() => this.prepareForeignFlow())],
-      });
+      root
+        .prepare(this.foreignFlowDefinition, {
+          onFailed: { Cancelled: () => this.prepareForeignFlow() },
+        })
+        .start();
     } finally {
       this.preparingForeignFlow = false;
     }

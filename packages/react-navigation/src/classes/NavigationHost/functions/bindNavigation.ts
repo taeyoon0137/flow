@@ -8,8 +8,7 @@
 import { StackActions } from "@react-navigation/native";
 
 import type { NavigationContainerRefWithCurrent } from "@react-navigation/native";
-import type { FlowNavigation } from "@/classes";
-import type { RootStackParamList } from "@/types";
+import type { FlowNavigation, RootStackParamList } from "@/types";
 
 /**
  * ### bindNavigation

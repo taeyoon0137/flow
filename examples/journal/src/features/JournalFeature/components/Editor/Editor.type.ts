@@ -44,7 +44,7 @@ export interface EditorProps {
    * Submits a page after the editor has applied its title fallback.
    *
    * @param draft - Trimmed text ready to save.
-   * @returns A conflict or retry hint when the editor must stay open. Ignored events return undefined.
+   * @returns A conflict or retry hint when the editor must stay open, otherwise undefined.
    */
-  readonly onSave: (draft: Draft) => Promise<"conflict" | "retry" | undefined> | undefined;
+  readonly onSave: (draft: Draft) => Promise<"conflict" | "retry" | undefined>;
 }

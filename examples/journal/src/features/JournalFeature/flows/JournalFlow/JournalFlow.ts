@@ -5,16 +5,14 @@
  * LICENSE file in the root directory of this source tree.
  */
 
-import { Flow } from "@taeyoon0137/flow-react-navigation";
-
-import { ignoreCancellation } from "@/utils";
+import { createFlow } from "@taeyoon0137/flow-react-navigation";
 
 import * as screens from "./screens";
 
-import { ComposeFlow } from "../ComposeFlow";
-import { ReadFlow } from "../ReadFlow";
-
 import { loadEntries } from "@/features/JournalFeature/stores";
+
+import type { ComposeFlow } from "../ComposeFlow";
+import type { ReadFlow } from "../ReadFlow";
 
 /**
  * ### JournalFlow
@@ -27,49 +25,21 @@ import { loadEntries } from "@/features/JournalFeature/stores";
  * @see {@link ComposeFlow} to open the editor directly.
  * @see {@link ReadFlow} to open an entry by ID.
  */
-class JournalFlow extends Flow {
+const JournalFlow = createFlow(
+  { screens },
   /**
-   * ### screens
-   *
-   * Screens that receive this execution through their props.
-   */
-  static readonly screens = screens;
-
-  /**
-   * ### run
+   * ### entry
    *
    * Restores the notebook, opens the library and signals readiness to the caller ([FLOW-12]).
    *
-   * @returns A promise that settles after startup or an early cancellation.
+   * @param context - The navigation and completion of this execution.
+   * @returns A promise that settles after startup.
    */
-  protected async run() {
+  async ({ navigation, complete }) => {
     await loadEntries();
-    if (this.signal.aborted) return;
-    this.navigation.reset({ index: 0, routes: [{ name: "Journal" }] });
-    this.complete();
-  }
-
-  /**
-   * ### compose
-   *
-   * Opens a new page, then returns to the journal when the editor or reader closes.
-   *
-   * @param onSaved - Reveals the new entry in the library after the first successful write.
-   */
-  readonly compose = this.action((_, onSaved: () => void) => {
-    this.invoke(ComposeFlow, { onCompleted: onSaved, onFailed: [ignoreCancellation] });
-  });
-
-  /**
-   * ### read
-   *
-   * Starts a reader for a list selection.
-   *
-   * @param id - ID of the saved entry selected in the library.
-   */
-  readonly read = this.action((_, id: string) => {
-    this.invoke(ReadFlow, { input: { id }, onFailed: [ignoreCancellation] });
-  });
-}
+    navigation.reset({ index: 0, routes: [{ name: "Journal" }] });
+    complete();
+  },
+);
 
 export default JournalFlow;

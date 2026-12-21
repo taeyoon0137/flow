@@ -5,7 +5,7 @@
  * LICENSE file in the root directory of this source tree.
  */
 
-import { Feature } from "@taeyoon0137/flow-react-navigation";
+import { createFeature } from "@taeyoon0137/flow-react-navigation";
 
 import * as flows from "./flows";
 
@@ -14,6 +14,6 @@ import * as flows from "./flows";
  *
  * Groups the Flows for browsing, reading, writing and editing journal entries.
  */
-const JournalFeature = Feature.from(flows);
+const JournalFeature = createFeature({ flows });
 
 export default JournalFeature;
