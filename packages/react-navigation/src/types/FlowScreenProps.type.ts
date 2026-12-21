@@ -6,9 +6,11 @@
  */
 
 import type { Route } from "@react-navigation/native";
+import type { FlowDefinition } from "@taeyoon0137/flow-core";
+import type { ScreenFlow } from "./FlowContext.type";
 import type { ExecutionOf, FlowList } from "./FlowList.type";
 import type { ScreenList } from "./ScreenList.type";
-import type { RouteParams } from "./ScreenParams.type";
+import type { FlowRouteParams } from "./ScreenParams.type";
 
 /**
  * ### FlowScreenProps
@@ -24,14 +26,19 @@ export type FlowScreenProps<Owner extends keyof FlowList, Name extends keyof Scr
   /**
    * ### flow
    *
-   * The live execution that owns this route ([ACT-1]).
+   * The live execution that owns this route ([ACT-1]). Defer each value until the screen
+   * barrel has been inferred, even for destructured props.
    */
-  readonly flow: ExecutionOf<Owner>;
+  readonly flow: {
+    readonly [Key in keyof ScreenFlow<FlowDefinition>]: Key extends keyof ExecutionOf<Owner>
+      ? ExecutionOf<Owner>[Key]
+      : never;
+  };
 
   /**
    * ### route
    *
    * React Navigation supplies the current route, including its key, name and typed params.
    */
-  readonly route: Route<Name, RouteParams<Name>>;
+  readonly route: Route<Name, FlowRouteParams<Name>>;
 };

@@ -5,10 +5,9 @@
  * LICENSE file in the root directory of this source tree.
  */
 
-import type { NavigationAction, NavigationContainerRefWithCurrent } from "@react-navigation/native";
-import type { AnyFlow, ApplicationFlowClass, FlowRuntimeOptions } from "@taeyoon0137/flow-core";
-import type { RootStackParamList } from "@/types";
-import type { FlowNavigation } from "../Flow";
+import type { NavigationContainerRefWithCurrent } from "@react-navigation/native";
+import type { AnyFlow, ApplicationFlow, FlowRuntimeOptions } from "@taeyoon0137/flow-core";
+import type { FlowContextOf, FlowNavigation, RootStackParamList } from "@/types";
 
 /**
  * ### NavigationHostInterface
@@ -38,11 +37,11 @@ export interface NavigationHostInterface {
   /**
    * ### start
    *
-   * Invokes the ApplicationFlow, once per host.
+   * Starts the ApplicationFlow, once per host.
    *
-   * @param application - The Flow class the application starts with.
+   * @param application - The ApplicationFlow the application starts with.
    */
-  start(application: ApplicationFlowClass): void;
+  start(application: ApplicationFlow): void;
 
   /**
    * ### handleLink
@@ -89,7 +88,7 @@ export interface NavigationHostInterface {
    * Prepares a ForeignFlow Execution for the next route without an owner.
    *
    * @param foreignFlow - The ForeignFlow Execution whose entry point is running.
-   * @returns A wait for the first route, or nothing for an ordinary invocation.
+   * @returns A wait for the first route, or nothing for an ordinary start.
    */
   waitForRoute(foreignFlow: AnyFlow): Promise<void> | undefined;
 
@@ -108,14 +107,14 @@ export interface NavigationHostInterface {
   handleStateChange(): void;
 
   /**
-   * ### resumeRemoval
+   * ### isRemoving
    *
    * Lets the host finish removing released routes without prompting the user.
    *
    * @param action - The action intercepted by the screen's guard.
-   * @returns Whether the host resumed its own removal.
+   * @returns Whether the host is removing the released routes.
    */
-  resumeRemoval(action: NavigationAction): boolean;
+  isRemoving(action: unknown): boolean;
 }
 
 /**
@@ -123,14 +122,14 @@ export interface NavigationHostInterface {
  *
  * A native URL handler. Return true to consume a link, including an invalid Flow-only URL.
  *
- * @typeParam Root - The ApplicationFlow class.
+ * @typeParam Root - The ApplicationFlow.
  * @param url - The original URL, before the router parses it.
- * @param application - The current ApplicationFlow Execution ([COMP-16]).
+ * @param application - The context of the current ApplicationFlow Execution ([COMP-16]).
  * @returns Whether to stop routing this URL.
  */
-export type LinkHandler<Root extends ApplicationFlowClass = ApplicationFlowClass> = (
+export type LinkHandler<Root extends ApplicationFlow = ApplicationFlow> = (
   url: string,
-  application: Root["prototype"],
+  application: FlowContextOf<Root>,
 ) => boolean;
 
 /**

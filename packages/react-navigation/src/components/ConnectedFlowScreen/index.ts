@@ -5,5 +5,5 @@
  * LICENSE file in the root directory of this source tree.
  */
 
-export { default as Feature } from "./Feature";
-export * from "./Feature.type";
+export { default as ConnectedFlowScreen } from "./ConnectedFlowScreen";
+export * from "./ConnectedFlowScreen.type";

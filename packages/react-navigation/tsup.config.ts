@@ -10,8 +10,7 @@ import { defineConfig } from "tsup";
 const config = defineConfig({
   entry: ["src/index.ts"],
   format: ["esm"],
-  // flow-core is part of this package: applications install and import this package alone, and
-  // exactly one copy of the Flow and Failure classes exists, so `instanceof` holds.
+  // Keep a single registry of definitions and failure classes in the application bundle.
   noExternal: ["@taeyoon0137/flow-core"],
   dts: { resolve: ["@taeyoon0137/flow-core"] },
   clean: true,

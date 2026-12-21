@@ -6,16 +6,16 @@
  */
 
 import type { Route } from "@react-navigation/native";
-import type { FlowClass } from "@taeyoon0137/flow-core";
+import type { FlowDefinition } from "@taeyoon0137/flow-core";
 import type { JSXElementConstructor } from "react";
-import type { Entries, ExecutionOf, RouteParams, Routes, ScreenParams, ScreensOf } from "@/types";
+import type { Entries, RouteParams, Routes, ScreenFlow, ScreensOf } from "@/types";
 
 /**
  * ### RegisteredFeature
  *
  * All public Flows and the React Navigation group built from their screens ([FEAT-1]).
  *
- * @typeParam Flows - The public Flow classes.
+ * @typeParam Flows - The public Flows.
  * @typeParam Screens - Ordinary screens, such as the initial route.
  */
 export type RegisteredFeature<Flows, Screens> = Readonly<Flows> & {
@@ -24,12 +24,11 @@ export type RegisteredFeature<Flows, Screens> = Readonly<Flows> & {
    *
    * The route names and props of both ordinary and Flow-owned screens.
    */
-  readonly screens: {
-    readonly [Item in FeatureRoutes<Flows, Screens> as Item["name"] & keyof ScreenParams]: ScreenConfig<
-      Item["name"],
-      Item["value"]
-    >;
-  };
+  readonly screens: Flows extends CheckedFlows<Flows>
+    ? {
+        readonly [Item in FeatureRoutes<Flows, Screens> as Item["name"]]: ScreenConfig<Item["name"], Item["value"]>;
+      }
+    : unknown;
 };
 
 /**
@@ -38,32 +37,31 @@ export type RegisteredFeature<Flows, Screens> = Readonly<Flows> & {
  * Checks each owner against its registered name and its actual screen exports.
  * The group reserves the property `screens`.
  *
- * @typeParam Flows - The Feature's exported Flow classes.
+ * @typeParam Flows - The Feature's exported Flows.
  */
-export type CheckedFlows<Flows extends Record<string, FlowClass>> = {
+type CheckedFlows<Flows> = {
   [Name in keyof Flows]: Name extends "screens"
     ? never
-    : Flows[Name]["prototype"] extends ExecutionOf<Name>
-      ? Flows[Name] extends { readonly screens: infer Screens }
-        ? FlowClass & { readonly screens: CheckedScreens<Screens, Flows[Name]["prototype"]> }
-        : FlowClass
-      : never;
+    : Flows[Name] extends { readonly screens: infer Screens }
+      ? FlowDefinition & { readonly screens: CheckedScreens<Screens, Flows[Name]> }
+      : FlowDefinition;
 };
 
 /**
  * ### CheckedScreens
  *
- * Checks ordinary and Flow-owned screens against their route declarations. An
- * undeclared name is invalid even when the component consumes no props.
+ * Checks ordinary and Flow-owned screens against their route declarations. Screens with no route props need no parameters.
  *
  * @typeParam Screens - The screen barrel passed to the Feature or exported by a Flow.
- * @typeParam Owner - The declaring Flow's instance, omitted for ordinary screens.
+ * @typeParam Owner - The context of the declaring Flow, omitted for ordinary screens.
  */
 export type CheckedScreens<Screens, Owner = void> = {
-  [Name in keyof Screens]: [RouteParams<Name>] extends [never]
+  [Name in keyof Screens]: [RouteParams<Name, Screens[Name]>] extends [never]
     ? never
     : JSXElementConstructor<
-        { route: Route<Name & string, RouteParams<Name>> } & (Owner extends void ? unknown : { flow: Owner })
+        { route: Route<Name & string, RouteParams<Name, Screens[Name]>> } & (Owner extends FlowDefinition
+          ? { flow: ScreenFlow<Owner> }
+          : unknown)
       >;
 };
 
@@ -72,7 +70,7 @@ export type CheckedScreens<Screens, Owner = void> = {
  *
  * Collects the actual components to register in a Feature's group.
  *
- * @typeParam Flows - The exported Flow classes.
+ * @typeParam Flows - The exported Flows.
  * @typeParam Screens - Ordinary screens outside the Flows.
  */
 type FeatureRoutes<Flows, Screens> = Routes<{ [Owner in keyof Flows]: ScreensOf<Flows[Owner]> }> | Entries<Screens>;
@@ -92,5 +90,5 @@ type ScreenConfig<Name, Screen> = {
    * Static configuration infers params from the route. Dynamic navigators can
    * omit the params property when the route accepts undefined.
    */
-  readonly screen: JSXElementConstructor<{ route: Pick<Route<Name & string, RouteParams<Name>>, "params"> }>;
+  readonly screen: JSXElementConstructor<{ route: Pick<Route<Name & string, RouteParams<Name, Screen>>, "params"> }>;
 } & Pick<Screen, Extract<"options" | "linking", keyof Screen>>;

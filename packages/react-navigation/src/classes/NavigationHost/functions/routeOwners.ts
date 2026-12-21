@@ -5,6 +5,8 @@
  * LICENSE file in the root directory of this source tree.
  */
 
+import { isTerminated } from "@/functions/flowContext";
+
 import type { NavigationState } from "@react-navigation/native";
 import type { AnyFlow } from "@taeyoon0137/flow-core";
 
@@ -43,7 +45,7 @@ export function routeOwners(
       const owner: AnyFlow | null = containers.has(route.key)
         ? foreignFlow
         : (owners.get(route.key) ?? navigatingFlow ?? previous);
-      if (owner && !owner.signal.aborted) next.set(route.key, owner);
+      if (owner && !isTerminated(owner)) next.set(route.key, owner);
       if (route.state?.routes) visit(route.state.routes as NavigationState["routes"], owner);
       previous = owner;
     }

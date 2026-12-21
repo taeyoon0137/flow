@@ -6,7 +6,7 @@
  */
 
 import type { InitialState } from "@react-navigation/native";
-import type { ApplicationFlowClass } from "@taeyoon0137/flow-core";
+import type { ApplicationFlow } from "@taeyoon0137/flow-core";
 import type { ComponentType } from "react";
 import type { FlowNavigationProps, NavigationContainerLikeProps } from "@/functions";
 
@@ -15,9 +15,9 @@ import type { FlowNavigationProps, NavigationContainerLikeProps } from "@/functi
  *
  * The selected navigator and the props supplied at the application root.
  *
- * @typeParam Root - The application class that types the link handler.
+ * @typeParam Root - The ApplicationFlow that types the link handler.
  */
-export interface ConnectedNavigationContainerProps<Root extends ApplicationFlowClass> {
+export interface ConnectedNavigationContainerProps<Root extends ApplicationFlow> {
   /**
    * ### container
    *
